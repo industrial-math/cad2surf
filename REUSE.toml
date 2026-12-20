@@ -4,5 +4,5 @@ version = 1
 
 [[annotations]]
 path = "**"
-SPDX-FileCopyrightText = "2026 Industrial Mathematics Group"
+SPDX-FileCopyrightText = "2026 Pascal Jung"
 SPDX-License-Identifier = "MIT"
