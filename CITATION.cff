@@ -1,0 +1,15 @@
+# How to cite this repository: https://citation-file-format.github.io
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "cad2surf"
+authors:
+  - family-names: "Jung"
+    given-names: "Pascal"
+    orcid: "https://orcid.org/0009-0000-1223-4611"
+version: "0.1.0"
+date-released: "2026-12-20"
+license: "MIT"
+repository-code: "https://github.com/industrial-math/cad2surf"
+url: "https://www.industrial-mathematics.org"
+abstract: "converts CAD files into surfaces for HyperCloudCore"
