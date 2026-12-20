@@ -1,0 +1,106 @@
+# cad2surf 0.1.0 whole-file review
+
+**A2 · GPT Astra 6 (OpenAI), high effort · 2026-12-20 UTC**
+
+I reviewed [the landed import](https://github.com/industrial-math/cad2surf/tree/1557b0c7bc86ad6adb13620a7792583a554b7ea8c04201bd9fdbf7dec6bd4f87) independently of the authors. The first-parent snapshot is `1557b0c7bc86ad6adb13620a7792583a554b7ea8c04201bd9fdbf7dec6bd4f87`. The branch base b0b42bd already includes #6 and #7. The record uses `--at 1557b0c` to exclude both. All line numbers, claims about files and reproducers refer to the import. In particular, recheck the metadata and documentation on later revisions before taking action.
+
+**Fix the mapping overwrite first.** A successful conversion can destroy the input used to assign boundary conditions. I also found problems with singular CAD data, label collisions, output consistency after a failed rename and the documented release controls. I would keep the present CAD stack for reproducible 3.12–3.14 builds while separating the optional script dependency and qualifying a replacement binding.
+
+## Findings
+
+One critical, four major and five minor findings. Run the examples below in a disposable copy after `uv sync --locked`. Python snippets assume `from cad2surf import convert, write_step` and `from build123d import Box`. Source paths are relative to `src/cad2surf/`.
+
+### Critical
+
+**1. A mapping supplied by a part script can be overwritten** (`convert.py:93-106`, `geometry.py:306-313,334-335,360-365`). The collision check sees only the explicit argument. The loader subsequently adopts a script's path and reads that file. This example replaces the only copy of the input mapping with the report.
+
+```sh
+printf '%s\n' '{"1":"wall"}' > q.json
+printf '%s\n' 'from build123d import Box' 'part=Box(1,1,1)' 'units="mm"' 'face_names="q.json"' > q.py
+uv run --locked cad2surf q.py q.msh --h 1
+head q.json
+```
+
+The run succeeds, then the next run reads a sidecar as a mapping. Return the effective mapping path with the model and repeat the identity check before staging, including aliases. Alternatively restrict script mappings to dictionaries and diagnose a path explicitly. Add this case to `tests/test_cad2surf.py:392-422`.
+
+### Major
+
+**2. A sharp cone receives smooth apex data** (`surface.py:332-375`, `convert.py:211-212`). Put `from build123d import Cone`, `part=Cone(1,0,2)` and `units="mm"` in a script. Convert with `h=.2`. In `cad2surf.msh.read_msh`, select corners where `elems == X[:,2].argmax()`. All 36 normals point along +z. Every limiting side normal has z component 1/√5 and an azimuth-dependent radial component. The routine also copies finite curvature (about 10.73/mm here) from another corner where the circumferential curvature diverges toward the apex. Maximum sampled interpolated normal error was 59.24°. The fallback counter records the normal approximation, but the curvature block still claims CAD values. Distinguish smooth poles from sharp ones. Refuse undefined data or specify one-sided limits and an explicit missing-curvature convention. Geometry-only output is possible with `--no-cad-data`.
+
+**3. Distinct names silently become one boundary condition** (`geometry.py:180-187,504-510`, `convert.py:19-24`). Run `write_step(Box(2,2,2), "n.step", {"a":[1,0,0]," a ":[-1,0,0]})`, then `convert("n.step","n.msh",.5)["patches"]`. Five groups remain. Both opposing faces have tag 1. Embedded NUL in `"a\x00b"` produces the same result via the C string boundary. Reject lossy names on export and detect collisions before stripping names on import. Preserve deliberate reuse of an identical label.
+
+**4. A failed publication can leave mismatched outputs** (`convert.py:64-80`, `tests/test_cad2surf.py:971-997`). Start with existing `x.msh` and `x.json`. In a test, save the real `os.replace`, monkeypatch it to raise `PermissionError` on a destination ending in `.json` and delegate otherwise. Convert a unit box to `x.msh`. I got `Cad2SurfError`, a new mesh and the old JSON. A preview rename can similarly fail last. Current tests inject failures during writing only. Preserve backups for rollback on handled failures, or publish a versioned set via a single pointer. Document crash semantics.
+
+**5. The release instructions describe an absent safety switch** (`README.md:122-132`, `.github/workflows/publish.yml:23-31,104-121`). Run `git grep -n PYPI_PUBLISH 1557b0c -- README.md .github/workflows`. Only the README mentions it. The import deleted `release.yml` and retained `publish.yml`. A publisher registered under the documented name cannot match this workflow. With the actual publisher configured, even a false variable cannot suppress a matching release. [Run 50663272466](https://github.com/industrial-math/cad2surf/actions/runs/50663272466) built and published [0.1.0](https://pypi.org/project/cad2surf/0.1.0/) from this SHA. Align the documented filename and policy with the deployed workflow. If opt-in is intended, explicitly require the variable in the production job.
+
+### Minor
+
+**6. The published interpreter range exceeds installability** (`pyproject.toml:21-28`, `uv.lock:3,37-43,93-115`). `uvx --python 3.15 --from . cad2surf --help` fails resolution. Python 3.12, 3.13 and 3.14 resolve with `uv pip compile --python-version VERSION pyproject.toml`. Cap the advertised range and smoke-test installation. The published 0.1.0 metadata remains relevant even after a source fix.
+
+**7. Split vertices can miss the shared CAD edge** (`surface.py:213-227`, `README.md:45`). Use a script with `from build123d import *`, `units="mm"` and `part=Sphere(1) & (Pos(0,0,1.98)*Box(4,4,2))`. With default settings and `h=.01`, the maximum absolute difference between radius and 1 over sphere-tagged vertices is 1.41436e-5 mm. With `h=.05, angle=120, deflection=.01` it is 7.19716e-4 mm. The cut face stays at z=.98. Both errors are inside the requested deflection, but eight alternating projections do not guarantee a point on both surfaces. Project onto the trimmed edge or check both residuals and state the tolerance.
+
+**8. A collapsed STL facet disappears from validation** (`convert.py:266-275`). Append a facet with three identical vertices to a valid closed tetrahedron, e.g. append `np.zeros((1,3,3))` to `TET_POINTS[TET_FACES]` using the test writer at `tests/test_cad2surf.py:843`. Conversion with `units="mm", h=1` succeeds with four triangles and zero degenerates. Three distinct collinear vertices are diagnosed. Reject repeated corners or report the number discarded so the checks cannot be mistaken for an input audit.
+
+**9. Invalid mapping strings bypass clear errors** (`msh.py:34-41`, `cli.py:51-58`). Pass a JSON file containing the literal escape in `{"1":"\ud800"}` to `--names` on a box. An uncaught `UnicodeEncodeError` escapes the CLI. An escaped NUL reaches the MSH file. Validate names as encodable text without control characters and specify UTF-8 consistently. Ordinary Unicode such as 入口 worked here.
+
+**10. The tests miss the second MSH tag** (`tests/test_cad2surf.py:40-45`, `msh.py:49,78-85`). Change only the second `{tags[e]}` on line 49 to literal 1. All 112 cases pass although unrelated entities now have the same elementary tag. Add an independent check of both raw tag fields across multiple groups. The unmodified examples pass that check.
+
+## Checked and fine
+
+- Read the eight source modules, test suite, four example programs, packaging, README, five workflows and REUSE/signoff configuration. Parsed the full lock and checked the generated files by hashing, regeneration and structured comparisons. The review covers whole files. The existing `publish.yml` predates the import. Finding 5 concerns its interaction with the imported release instructions. No claim is made about excluded changes.
+- Linux x86-64, CPython 3.12.16, uv 0.13.15. `uv sync --locked` and `uv run --locked pytest -q` gave **112 passed** in 20.46 s. `uv build --no-sources` and `uvx twine==7.0.0 check --strict dist/*` passed. The built wheel run via uvx on 3.12 reproduced the coarse channel mesh. [Python CI](https://github.com/industrial-math/cad2surf/actions/runs/50663205931) reports success for Ubuntu, macOS, examples and the Julia reader. I inspected the Julia smoke script and CI results without rerunning Julia locally. Several physical quantities there are printed only.
+- `UV_LOCKED=1 bash examples/make_examples.sh` regenerated all five meshes. The three committed MSH files matched byte-for-byte. The two STEP diffs contain only FILE_NAME timestamps. All five committed and five regenerated JSON source hashes match their own STEP. JSON also varies in elapsed time and last-place rounding of volume, area and relative errors (absolute numeric differences below 1e-15 excluding time). This supports local MSH reproducibility. Full sidecars are inherently variable at `convert.py:137`. I reloaded all eight mesh instances, checked group membership, both raw tags, finite CAD blocks and signed volume or area against the sidecars.
+- Additional inputs included a translated 1×2×3 box from build123d's separate STEP exporter (same OCCT kernel), a thin hollow box with volume 0.002997001, a 1e-5-wide box translated by 1e9, Unicode STEP labels, and a unit sphere cut at z=.8 with positive section curvature 5/3. No independent non-OCCT STEP generator was available. A 2 mm box at x=1e9 cut at z=0 gave area 4 and max length/h 1.000000238 at h=.2. At 1e12 OCCT returned no cut. Recenter before cutting at such offsets.
+- A tetrahedral ASCII soup plus a disjoint copy gave two shells and volume 1/3. A reversed inner copy at scale .2 and offset (.1,.1,.1) gave volume .16533333. An outward inner copy and a crossing copy were refused. Disjoint STL components are accepted, while B-reps require one solid. The 3-D weld is exact. The section weld uses 1e-9 of the model diagonal (`section.py:107,233-261`). A tag denotes a distinct name, so deliberate repeated names share a tag. Only cut groups appear in sections. Plane positions and mapping points use source units, h and deflection use output units. Curvature scales inversely. The hole sign, section frame and oblique curvature have analytical tests.
+- Trust only part scripts you would execute directly (`geometry.py:224` uses runpy). This deserves explicit CLI and README guidance. Supplying `--units` overrides script units, while STEP and IGES reject conflicts. The CLI passes strings. For the documented string API, pass `str(path)` to OCCT readers as a pathlib input can raise TypeError.
+
+| Committed MSH | SHA-256 |
+|---|---|
+| cylinder_channel | `ecb8e1a7683241a1d3ecfc5fa6de4159595df848336dc5e14657f841b58d9468` |
+| cylinder_channel_2d | `c849054568cdb20a696ab05d8e81e5d44c4d110ed1b524855bf69e245886bde0` |
+| vessel_2d | `0ba01a96b00a851da420ba7b211603472ce6c69eebedadebba54b129525e6912` |
+
+### Mutation check
+
+Each edit ran alone in a scratch tree, with a fresh interpreter and `python -B -m pytest -q -x`. I restored each file before the next run.
+
+| Line | Mutation | First failure or survival |
+|---|---|---|
+| surface.py:101 | reverse κ₁ sign | test_vessel_3d |
+| surface.py:646 | divide volume by 5 | test_channel_3d |
+| section.py:123 | remove division by projected normal length | test_offset_knuckle_curvature |
+| geometry.py:21 | feet scale .3048 → .3049 | test_units_read_from_step[ft-304.8] |
+| convert.py:200 | multiply curvature by scale | test_channel_3d |
+| msh.py:49 | constant elementary tag | survived, 112 passed |
+
+## Dependency health and exit options
+
+Snapshot taken 2026-12-20. The release columns use PyPI JSON, counting non-yanked stable version uploads including post releases in two successive years starting 2024-12-20 and 2025-12-20, through the snapshot. Dates are the first upload of the latest stable version. For each linked GitHub repository I sampled the last 50 default-branch commits and up to 50 most recently updated open items, excluding PRs from the issue counts. **Activity** gives the number of sampled open issues updated since 2026-09-21 and a recent example. Author concentration is a continuity indicator only. It cannot identify every person with release rights. Python support comes from release metadata, badges or classifiers and wheel tags. Only the CAD rows depend on OCCT.
+
+| Dependency and rating | Latest PyPI version and date · releases per year | Python and wheel evidence | Activity and ownership | Exit option |
+|---|---|---|---|---|
+| [build123d](https://pypi.org/pypi/build123d/json) **watch** | 0.15.0 · Dec 18 2026 · 3 / 6 | [Locked 0.14.0](https://pypi.org/pypi/build123d/0.14.0/json) (Dec 4) requires 3.11–3.14 and OCP no-VTK ≥8.0,<8.1. Latest advertises 3.12–3.15 with nanocct ≥8.0.2.1,<8.1. Both ship py3 wheels. Only the new stack targets 3.15. | 46, [#1486](https://github.com/build123d/build123d/issues/1486) Dec 18. gumyr authored 48/50. Active, but cad2surf pins the previous binding generation. | Move to a script/examples extra. The core already uses OCP directly. Exchange STEP or BREP across bindings and test units and tags. |
+| [cadquery-ocp-novtk](https://pypi.org/pypi/cadquery-ocp-novtk/json) **watch** | 8.0.1.1.0 · Oct 5 2026 · 3 / 5 | 3.11–3.14, cp311–314 only. No cp315 or sdist fallback. OCCT 8.0.1. Exact proxy pin. | 7 binding issues, [#237](https://github.com/CadQuery/OCP/issues/237) Dec 8. adam-urbanczyk 48/50 on bindings, bernhard-42 46/50 on wheel builds. | Keep 3.12–3.14 CI and qualify a nanocct port against the geometry suite. Direct OCP use alone cannot remove this constraint. |
+| [cadquery-ocp](https://pypi.org/pypi/cadquery-ocp/json) **watch** (alternative) | 8.0.1.1.0 · Oct 5 2026 · 3 / 5 | Same OCCT and Python limits. Adds vtk==9.6.2. No cp315. | Same team and tracker. [Wheel issue #73](https://github.com/CadQuery/ocp-build-system/issues/73) updated Dec 4. | Switching to full VTK does not solve interpreter support. Keep the smaller no-VTK package. |
+| [NumPy](https://pypi.org/pypi/numpy/json) **healthy** | 2.5.5 · Nov 15 2026 · 12 / 12 | ≥3.12, classifiers and cp312–315 wheels including 3.15 | 20, [#33780](https://github.com/numpy/numpy/issues/33780) Dec 20. 24 distinct author identities, top 8/50. | Retain tested 2.x wheels and test reductions on upgrades. Isolate array operations before considering another provider. |
+| [Pillow](https://pypi.org/pypi/pillow/json) **healthy** | 13.0.0 · Oct 16 2026 · 4 / 5 | ≥3.11, classifiers and wheels cover 3.12–3.15 | 11, [#10941](https://github.com/python-pillow/Pillow/issues/10941) Dec 20. 16 author identities, radarhere 22/50. | Make preview optional or use an SVG writer. build123d's materials can still pull Pillow transitively. |
+| [pytest](https://pypi.org/pypi/pytest/json) **healthy** (dev) | 9.2.0 · Oct 27 2026 · 7 / 4 | ≥3.10, classifiers through 3.15, universal py3 | 16, [#15663](https://github.com/pytest-dev/pytest/issues/15663) Dec 20. 16 identities, top 12/50. | Pin the last tested runner or port fixtures to unittest. |
+| [uv_build](https://pypi.org/pypi/uv-build/json) **healthy** (build) | 0.14.0 · Dec 17 2026 · 80 / 103 | ≥3.8, classifiers through 3.14. py3-none platform wheels are 3.15-installable by tag. No explicit 3.15 classifier. The project selects 0.13.15–0.13.17 today. | 14, [#24134](https://github.com/astral-sh/uv/issues/24134) Dec 20. Astral's automation accounts for 34/50 and charliermarsh for 10. | Keep the tested backend range or use another PEP 517 backend and compare installed contents. |
+
+The binding and the binary packaging have separate release schedules. [OCP released 8.0.2.0](https://github.com/CadQuery/OCP/releases/tag/8.0.2.0) on Dec 20 for OCCT 8.0.2. The [wheel project](https://github.com/CadQuery/ocp-build-system) still describes OCCT 8.0.1 and Python 3.11–3.14. Its maintainer links 3.15 support to alignment with upstream VTK in [#73](https://github.com/CadQuery/ocp-build-system/issues/73). No retirement or delivery date is established. The practical risk is maintenance of the combination. Even new OCP wheels alone leave build123d 0.14 and ocp-gordon 0.3.1 capped. [nanocct](https://pypi.org/pypi/nanocct/json) has cp312-abi3 builds. Check interoperability explicitly before changing any pins. An optional standalone Gmsh mesher would also need validation of patch identities, one-sided CAD data and licensing.
+
+**Lock and licences.** Parsed all 57 package entries including the editable project. All 636 distribution URLs, sizes and SHA-256 values agreed with the PyPI version JSON and none was marked yanked. The 56 external versions had empty PyPI vulnerability lists at collection time. These checks cover registry metadata, not a binary audit. All external packages come from PyPI. The wheel declares ranges, so downstream installations can drift. The backend is resolved separately. The locked runtime pins match the table except for build123d. No VTK or Gmsh is locked.
+
+The direct licence metadata is Apache-2.0 for build123d and the OCP wrappers, BSD-3-Clause plus 0BSD, MIT, Zlib and CC0 for NumPy, MIT-CMU for Pillow, MIT for pytest and MIT OR Apache-2.0 for uv_build. Transitives include MPL-2.0 certifi, PSF-2.0 typing-extensions and permissive licences. I checked the installed Apache-2.0 licence files for anytree and ocpsvg where metadata was sparse. [OCP documents separate OCCT terms](https://github.com/CadQuery/OCP#license). [OCP #234](https://github.com/CadQuery/OCP/issues/234) and [wheel project #72](https://github.com/CadQuery/ocp-build-system/issues/72) raise unresolved notice questions. Check bundled libraries and notices before redistributing native wheels. This package declares dependencies and builds a Python-only wheel. REUSE lint passed on the import using the charset-normalizer extra. REUSE.toml attributes files to Pascal Jung, while LICENSE names Industrial Mathematics Group. Confirm intended attribution with the maintainers.
+
+## Workflow review
+
+- A tag push alone does nothing here. A [published release, including a published prerelease](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release), triggers a read-only build. The static version must match the v-prefixed tag. Tests use the lock. The workflow clears dist, builds without source overrides, checks distributions with Twine and checks filenames. Tests exercise the checkout. Add an installed-wheel smoke test to the release job.
+- The separate artifact consumer has only id-token write, no project checkout, and environment pypi. [Trusted Publishing](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) must match industrial-math/cad2surf, publish.yml and the configured environment. Dispatch builds only unless TestPyPI is selected, using its own environment and repository URL. No production dispatch route is present. Protect release tags and require environment approval where appropriate. I did not inspect private settings or initiate any releases.
+- Release checkout disables credential persistence. The release uv cache is off. Tags and versions pass through environment variables and quoted shell expansions. I found no direct untrusted-expression interpolation in the local run scripts. Python CI uses contents read. Ubuntu is the blocking matrix leg, while macOS, examples and the Julia integration are informational. The Julia job follows a moving branch and the examples job compares only tracked MSH.
+- `uvx zizmor --offline .github/workflows` (1.33.1) reported 10 mutable references, one pull_request_target warning and three checkout-persistence advisories, with eight other results suppressed. actionlint was unavailable locally and via uvx. Treat these as hardening signals. I found no demonstrated security vulnerability to score. Follow [GitHub's pinning guidance](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions). setup-uv, Julia setup/cache and the PyPI uploader are pinned. Checkout, upload and download use major tags (`publish.yml:42,98,117,136`, `python.yml:40,63,110`). Pin especially the downloads running with OIDC. Disable credential persistence in test jobs, which have no need to push.
+- The reusable workflows at `file-signoff.yml:18`, `pr-signoff.yml:20` and `reuse.yml:16` trust the organisation's main branch. REUSE has read access, file-signoff permits contents write for badges, and PR-signoff permits issue and PR writes under pull_request_target. The [called PR workflow](https://github.com/industrial-math/.github/blob/main/.github/workflows/pr-signoff.yml) inspected during review checks out the base, verifies and merges the head for inspection and uses the separately installed checker. It does not invoke package tests from that head. This assurance depends on the external workflow remaining trusted.
+
+## Review record
+
+`reviews/1557b0c-astra.toml` is the companion aisignoff 0.61.0 whole-file record. Highest severity per file applies. F3 covers convert and geometry, F2 covers surface, README and publish, F1 covers the interpreter metadata, MSH writer and test suite. Other recorded files have F0. The tool accepted all 33 eligible files. I also reviewed SIGNOFF.toml, which aisignoff excludes from attestations. It uses history mode with an undeclared baseline. This review adds no human declaration or changes to that configuration.

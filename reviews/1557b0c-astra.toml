@@ -1,0 +1,267 @@
+# An independent AI review, recorded by 'aisignoff attest'. The review folder keeps it as it is once it
+# has landed: a later review goes into a new file.
+version = 1
+
+[[attestations]]
+path = ".github/workflows/file-signoff.yml"
+blob = "b51e88a3bbfd9918fc058a45199996a44286b9f1c9f8af671c6f6749879b0e92"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = ".github/workflows/pr-signoff.yml"
+blob = "008ebb1e5b591fdfd45c9a76e232b862a9de16f9ae361d9bf1beaeb0aabf7f97"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = ".github/workflows/publish.yml"
+blob = "63ffb4ae626ea5a85ff95008f50b509df329cd0a8ef81f8afff4b7fb473ed42a"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "major"
+
+[[attestations]]
+path = ".github/workflows/python.yml"
+blob = "cda90a4f8618ab193d4f07f13cbfd494f935f53fcddb7e08fd8ef1bcce662f49"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = ".github/workflows/reuse.yml"
+blob = "2d5297cd0ea9621023df2c8a431e5fe35ad8aa37ac15dbd004111854e626449d"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = ".python-version"
+blob = "83093a4c757d72ef2fadcb0427c0d2fab8467aaeb388493489b5db25d0dd1d6d"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "README.md"
+blob = "7b3d80f01749ada1d7ebd46168e5687b69660d82ae674d0f9131d1d886b82739"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "major"
+
+[[attestations]]
+path = "REUSE.toml"
+blob = "79aa4285fb20915e6d8d8fd6c4bcd5ef8017912608c22d3146252a23cc475371"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/check.jl"
+blob = "f71ad688c87f008d00cbbf2427214fdbd44b0a169447fef1fcce0e8328d748eb"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/cylinder_channel.json"
+blob = "6045ac6c25599a4439e95dc83b49f90146aa48c4ed0140b0cbae97d8e4218b05"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/cylinder_channel.msh"
+blob = "cc2cb6c013da6625062b9abbc70c4fef455b8bce92d3cf70a7ee28805ad4ae6b"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/cylinder_channel.py"
+blob = "e411b6f21af74492ac8a658fd3a20e6027a10436a0857e60a2ba8da84930bacb"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/cylinder_channel.step"
+blob = "68731bc60df402ef14df41d52df388be57da309ab32cca619ba1958016abe056"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/cylinder_channel_2d.json"
+blob = "c58bc4968b2d38ba94a1108059ffc9efeb0f87b5438bf685f88bbc39a8d50fac"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/cylinder_channel_2d.msh"
+blob = "7d2c36774f8b4377aa150104ca6db7ce7f63a24725c75905ae4f0a08cc423d98"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/cylinder_channel_h0.05.json"
+blob = "4239b9ca77f76ccf3d5a326dbbd013af3be6e100283b5a79f0da1f30f483c946"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/make_examples.sh"
+blob = "47bc8da28310b507f9ca0802fb1a3093f3aaa5aa68cea144d1556f186f63ee66"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/vessel.py"
+blob = "aa2d94f143b463967f03d8538fb428f424135602b9e3ef20fad8eaa2e28594e5"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/vessel.step"
+blob = "1a1341e68e762f03dfacbc106bf873716c955381e89dc0fb333510e9f4566107"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/vessel_2d.json"
+blob = "e0e5f627c12b46a8eec6db81b7b8972d643f662c97f941b322ca938fbfdabf42"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/vessel_2d.msh"
+blob = "e85000a2617b9368d4a5dcd1dbe70019791b3866c496b7379451dcdb58b1d4ff"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "examples/vessel_h0.05.json"
+blob = "2865afe88d430c90b15d47c5f59613ba56fff1fa2d76bec87b952994e4dc2b3f"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "pyproject.toml"
+blob = "122698660c020b23dbc17501b1dea2bca625d33fdc2a0ac37d6d46bf2313c9aa"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "minor"
+
+[[attestations]]
+path = "src/cad2surf/__init__.py"
+blob = "7e4a9e32827ac460ccd126bffc00742342caaf8a5df377bbe19899a07436028d"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "src/cad2surf/cli.py"
+blob = "d714c936ddf9319e093ae134b125d920825d9f9d9cf71070b6c8357e3d6161e9"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "src/cad2surf/convert.py"
+blob = "cbc7caca90c8b13bda897b07a549929ce0bf3611496dfba02b11b3aac08cbb14"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "critical"
+
+[[attestations]]
+path = "src/cad2surf/geometry.py"
+blob = "168b2d13310877e8d61c7ba8707d031ebc2c947a1c2db91088f9fef0fa58bdc9"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "critical"
+
+[[attestations]]
+path = "src/cad2surf/msh.py"
+blob = "4f6c64674005458da9be533fa1ff5179f7a8279720063f3c6d78b37ab30e482b"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "minor"
+
+[[attestations]]
+path = "src/cad2surf/preview.py"
+blob = "d7f962784ae558e585990df60aa7d7e976277a896b07209b45ea48ed64ca9f96"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "src/cad2surf/section.py"
+blob = "bcbd1023bb6c169c00df891904735ac2e71f7423d837466a48519ed623443323"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "none"
+
+[[attestations]]
+path = "src/cad2surf/surface.py"
+blob = "7d61a8d714329db02e46ed2e6ceba2a0b4110b7691c9638119b99aa94a1e80a7"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "major"
+
+[[attestations]]
+path = "tests/test_cad2surf.py"
+blob = "0eddbed8e9ee7c3d720fbf65cf8eb810c931d626ee4662e273e9c6fa83d61ea6"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "minor"
+
+[[attestations]]
+path = "uv.lock"
+blob = "f3a639d50217416cca14c3e890205924a95d436edfd7e418e42c9b224706c74c"
+AI-Review = "A2"
+AI-Reviewed-by = ["GPT Astra 6 (OpenAI) [effort=high], independent review"]
+AI-Review-Report = "reviews/1557b0c-astra.md"
+AI-Review-Findings = "minor"
