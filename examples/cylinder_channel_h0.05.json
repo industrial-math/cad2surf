@@ -25,9 +25,9 @@
   0.5
  ],
  "cad_volume": 3.950912614787671,
- "mesh_volume": 3.9510679410457903,
+ "mesh_volume": 3.9510681582719567,
  "cad_area": 18.68722339297281,
- "mesh_area": 18.68688019150383,
+ "mesh_area": 18.68687469114019,
  "patches": {
   "1": "inlet",
   "2": "bottom",
@@ -104,15 +104,15 @@
    "tag": 7,
    "type": "Cylinder",
    "cad_area": 0.7853981633974999,
-   "mesh_area": 0.7846517321539924,
-   "area_rel_err": 0.0009503857766595076,
-   "n_elements": 2664
+   "mesh_area": 0.7846462317903571,
+   "area_rel_err": 0.0009573890571504398,
+   "n_elements": 2614
   }
  ],
- "cad_data": "cad_normal and cad_principal_curvatures per triangle corner (kappa1 kappa2 d1 d2, kappa > 0 convex), evaluated on the corner's own CAD face",
+ "cad_data": "cad_normal and cad_principal_curvatures per triangle corner (kappa1 kappa2 d1 d2, kappa > 0 convex), evaluated on the corner's own CAD face where defined; conical apexes use facet normals and zero placeholders for unavailable curvature",
  "checks": {
-  "n_vertices": 1380,
-  "n_triangles": 2760,
+  "n_vertices": 1355,
+  "n_triangles": 2710,
   "open_edges": 0,
   "nonmanifold_edges": 0,
   "misoriented_edges": 0,
@@ -126,33 +126,43 @@
   "triangles_against_cad_normal": 0,
   "corners_against_cad_normal": 0,
   "corner_normal_fallback": {
-   "method": "area-weighted incident facets on the same CAD face (individual facet if needed)",
+   "method": "area-weighted incident facets on the same CAD face (individual facet at a conical apex or if needed)",
    "n_corners": 0,
    "n_vertices": 0,
    "n_raw_opposing_corners": 0,
    "raw_max_angle_deg_against_facet": null
   },
-  "volume_rel_err": 3.9314020142521884e-05,
-  "area_rel_err_max": 0.0009503857766595801,
-  "max_edge_over_h_curved": 0.7580596745232107,
+  "corner_curvature_unavailable": {
+   "n_corners": 0,
+   "n_vertices": 0,
+   "encoding": "zero principal curvatures with tangent directions at conical apexes"
+  },
+  "volume_rel_err": 3.936900140572711e-05,
+  "area_rel_err_max": 0.0009573890571504013,
+  "max_edge_over_h_curved": 0.758059674523211,
   "max_edge_over_h_planar": 82.46211251235322,
   "max_edge_by_face_type": {
-   "Cylinder": 0.037902983726160536,
+   "Cylinder": 0.03790298372616055,
    "Plane": 4.123105625617661
   },
-  "n_split": 1292,
+  "n_split": 1267,
+  "shared_edge_projection": {
+   "n_vertices": 0,
+   "max_residual": null,
+   "tolerance": 0.001
+  },
   "normal_err_deg_interpolated": {
    "p50": 0.0,
    "p95": 8.537736462515939e-07,
    "max": 1.2074182697257333e-06,
-   "n": 2760
+   "n": 2710
   },
   "normal_err_deg_facet": {
    "p50": 0.7918000260471666,
-   "p95": 1.1710505441528785,
-   "max": 1.9608988211961969,
-   "n": 2760
+   "p95": 0.9137149990640117,
+   "max": 2.293478729176899,
+   "n": 2710
   }
  },
- "time_s": 0.925
+ "time_s": 1.942
 }

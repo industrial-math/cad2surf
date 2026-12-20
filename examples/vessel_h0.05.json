@@ -25,9 +25,9 @@
   0.5
  ],
  "cad_volume": 1.0278591111018645,
- "mesh_volume": 1.0266080731762968,
+ "mesh_volume": 1.0265885529085101,
  "cad_area": 5.27033807031341,
- "mesh_area": 5.2668607238494,
+ "mesh_area": 5.2668479852448105,
  "patches": {
   "1": "crown_right",
   "2": "knuckle_right",
@@ -52,8 +52,8 @@
    "tag": 2,
    "type": "Torus",
    "cad_area": 0.5069925907922552,
-   "mesh_area": 0.5064577216815725,
-   "area_rel_err": 0.0010549840774731283,
+   "mesh_area": 0.5064577219906194,
+   "area_rel_err": 0.0010549834679042611,
    "n_elements": 1619
   },
   {
@@ -62,9 +62,9 @@
    "tag": 3,
    "type": "Cylinder",
    "cad_area": 3.1415926535899996,
-   "mesh_area": 3.1409713478102232,
-   "area_rel_err": 0.00019776777204593497,
-   "n_elements": 5282
+   "mesh_area": 3.1409586094810464,
+   "area_rel_err": 0.00020182250815637645,
+   "n_elements": 5172
   },
   {
    "face": 4,
@@ -72,8 +72,8 @@
    "tag": 4,
    "type": "Torus",
    "cad_area": 0.5069925907926995,
-   "mesh_area": 0.5064577217657343,
-   "area_rel_err": 0.0010549839123465612,
+   "mesh_area": 0.5064577211812648,
+   "area_rel_err": 0.0010549850651633763,
    "n_elements": 1619
   },
   {
@@ -87,10 +87,10 @@
    "n_elements": 2462
   }
  ],
- "cad_data": "cad_normal and cad_principal_curvatures per triangle corner (kappa1 kappa2 d1 d2, kappa > 0 convex), evaluated on the corner's own CAD face",
+ "cad_data": "cad_normal and cad_principal_curvatures per triangle corner (kappa1 kappa2 d1 d2, kappa > 0 convex), evaluated on the corner's own CAD face where defined; conical apexes use facet normals and zero placeholders for unavailable curvature",
  "checks": {
-  "n_vertices": 6727,
-  "n_triangles": 13450,
+  "n_vertices": 6672,
+  "n_triangles": 13340,
   "open_edges": 0,
   "nonmanifold_edges": 0,
   "misoriented_edges": 0,
@@ -104,34 +104,44 @@
   "triangles_against_cad_normal": 0,
   "corners_against_cad_normal": 0,
   "corner_normal_fallback": {
-   "method": "area-weighted incident facets on the same CAD face (individual facet if needed)",
+   "method": "area-weighted incident facets on the same CAD face (individual facet at a conical apex or if needed)",
    "n_corners": 203,
    "n_vertices": 2,
    "n_raw_opposing_corners": 102,
    "raw_max_angle_deg_against_facet": 179.13147572347313
   },
-  "volume_rel_err": 0.0012171297720236709,
+  "corner_curvature_unavailable": {
+   "n_corners": 0,
+   "n_vertices": 0,
+   "encoding": "zero principal curvatures with tangent directions at conical apexes"
+  },
+  "volume_rel_err": 0.0012361209621348514,
   "area_rel_err_max": 0.0016025723551424983,
   "max_edge_over_h_curved": 0.999169205835941,
   "max_edge_over_h_planar": null,
   "max_edge_by_face_type": {
-   "Cylinder": 0.0497582013806726,
+   "Cylinder": 0.04975820138067264,
    "Sphere": 0.049958460291797055,
    "Torus": 0.04958685796613073
   },
-  "n_split": 3809,
+  "n_split": 3754,
+  "shared_edge_projection": {
+   "n_vertices": 0,
+   "max_residual": null,
+   "tolerance": 0.001
+  },
   "normal_err_deg_interpolated": {
    "p50": 0.0,
-   "p95": 0.0494693965042905,
-   "max": 0.17192767851515148,
+   "p95": 0.05133630625307895,
+   "max": 0.19593277173643586,
    "n": 4000
   },
   "normal_err_deg_facet": {
-   "p50": 0.5990657070748212,
-   "p95": 1.5342160358141532,
-   "max": 4.569193470955403,
+   "p50": 0.6155845060465698,
+   "p95": 1.5350419500521846,
+   "max": 4.324089389231416,
    "n": 4000
   }
  },
- "time_s": 2.188
+ "time_s": 6.142
 }

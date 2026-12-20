@@ -424,8 +424,8 @@ def test_cli(tmp_path, capsys):
 
 def test_brep_and_iges_inputs(tmp_path):
     from build123d import Cylinder
-    from OCP.BRepTools import BRepTools
-    from OCP.IGESControl import IGESControl_Writer
+    from nanocct.BRepTools import BRepTools
+    from nanocct.IGESControl import IGESControl_Writer
 
     from cad2surf.geometry import quiet
 
@@ -450,7 +450,7 @@ def test_brep_and_iges_inputs(tmp_path):
 @pytest.mark.parametrize("units", [None, "in"])
 def test_iges_inch_plane_and_names(tmp_path, units):
     from build123d import Box
-    from OCP.IGESControl import IGESControl_Writer
+    from nanocct.IGESControl import IGESControl_Writer
 
     from cad2surf.geometry import quiet
 
@@ -786,16 +786,16 @@ def test_one_opposing_section_endpoint_is_refused(tmp_path, monkeypatch):
 @pytest.mark.parametrize("extension", ["brep", "step"])
 def test_loose_shell_does_not_contribute(tmp_path, section, extension):
     from build123d import Box, Compound, Location
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRepTools import BRepTools
 
     src = str(tmp_path / f"loose.{extension}")
     solid = Box(2, 2, 2).solids()[0]
     loose = Box(1, 1, 1).moved(Location((4, 0, 0))).shells()[0]
     if extension == "step":
-        from OCP.IFSelect import IFSelect_RetDone
-        from OCP.STEPConstruct import STEPConstruct
-        from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
-        from OCP.TCollection import TCollection_HAsciiString
+        from nanocct.IFSelect import IFSelect_RetDone
+        from nanocct.STEPConstruct import STEPConstruct
+        from nanocct.STEPControl import STEPControl_AsIs, STEPControl_Writer
+        from nanocct.TCollection import TCollection_HAsciiString
 
         from cad2surf.geometry import _faces, nearest_face, quiet
 
@@ -1202,8 +1202,8 @@ def test_deflection_below_occt_minimum(tmp_path, capsys):
 
 
 def test_occ_errors_include_meshing_settings(tmp_path, monkeypatch, capsys):
-    from OCP import BRepMesh
-    from OCP.Standard import Standard_NumericError
+    from nanocct import BRepMesh
+    from nanocct.Standard import Standard_NumericError
 
     def fail(*args):
         raise Standard_NumericError("test OCCT diagnostic")

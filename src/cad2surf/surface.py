@@ -32,10 +32,10 @@ class _Faces:
     """CAD face data: adaptors, orientation, surface type, projections and differential properties."""
 
     def __init__(self, faces):
-        from OCP.BRepAdaptor import BRepAdaptor_Surface
-        from OCP.TopAbs import TopAbs_REVERSED
-        from OCP.GeomAbs import GeomAbs_SurfaceType
-        from OCP.BRep import BRep_Tool
+        from nanocct.BRepAdaptor import BRepAdaptor_Surface
+        from nanocct.TopAbs import TopAbs_REVERSED
+        from nanocct.GeomAbs import GeomAbs_SurfaceType
+        from nanocct.BRep import BRep_Tool
 
         names = {getattr(GeomAbs_SurfaceType, n): n.replace("GeomAbs_", "") for n in dir(GeomAbs_SurfaceType)
                  if n.startswith("GeomAbs_")}
@@ -48,8 +48,8 @@ class _Faces:
 
     def project(self, k, x):
         """(u, v) and the point of the CAD surface of face k nearest to x."""
-        from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
-        from OCP.gp import gp_Pnt
+        from nanocct.GeomAPI import GeomAPI_ProjectPointOnSurf
+        from nanocct.gp import gp_Pnt
 
         pr = GeomAPI_ProjectPointOnSurf(gp_Pnt(*map(float, x)), self.surfaces[k])
         if pr.NbPoints() == 0:
@@ -60,9 +60,10 @@ class _Faces:
 
     def poles(self, k):
         """Points and tolerances of degenerate edges at parametric poles."""
-        from OCP.BRep import BRep_Tool
-        from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX
-        from OCP.TopoDS import TopoDS
+        import nanocct.TopoDS as TopoDS
+
+        from nanocct.BRep import BRep_Tool
+        from nanocct.TopAbs import TopAbs_EDGE, TopAbs_VERTEX
 
         from .geometry import unique_subshapes
 
@@ -70,13 +71,13 @@ class _Faces:
             if BRep_Tool.Degenerated_s(TopoDS.Edge(edge)):
                 for v in unique_subshapes(edge, TopAbs_VERTEX):
                     vertex = TopoDS.Vertex(v)
-                    yield BRep_Tool.Pnt_s(vertex).Coord(), BRep_Tool.Tolerance_s(vertex)
+                    yield BRep_Tool.Pnt_s(vertex).XYZ().Coord(), BRep_Tool.Tolerance_s(vertex)
 
     def props(self, k, uv):
         """Outward unit normal and (kappa1, kappa2, d1, d2) with kappa > 0 where the solid is convex, i.e. the Hessian
         of the signed distance is kappa1 d1 d1' + kappa2 d2 d2' (HyperCloudCore's convention)."""
-        from OCP.BRepLProp import BRepLProp_SLProps
-        from OCP.gp import gp_Dir
+        from nanocct.BRepLProp import BRepLProp_SLProps
+        from nanocct.gp import gp_Dir
 
         sl = BRepLProp_SLProps(self.adaptors[k], uv[0], uv[1], 2, 1e-9)
         if not sl.IsNormalDefined():
@@ -112,11 +113,11 @@ def tessellate(model: Model, h: float, deflection: float, angle_deg: float = 18.
                cad_data: bool = True) -> TriMesh:
     """Triangulates the solid of `model`. `h`, `deflection` in model units. `split`: "curved" (edges touching a
     non-planar face are split to <= h), "all" (every edge), "none"."""
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
-    from OCP.IMeshTools import IMeshTools_Parameters
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepTools import BRepTools
-    from OCP.TopLoc import TopLoc_Location
+    from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+    from nanocct.IMeshTools import IMeshTools_Parameters
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepTools import BRepTools
+    from nanocct.TopLoc import TopLoc_Location
 
     if split not in ("curved", "all", "none"):
         raise Cad2SurfError(f"split must be curved, all or none, got {split!r}")
@@ -676,8 +677,8 @@ def triangle_areas(X, tris):
 
 
 def cad_face_areas(faces):
-    from OCP.GProp import GProp_GProps
-    from OCP.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
 
     out = []
     for f in faces:
@@ -688,8 +689,8 @@ def cad_face_areas(faces):
 
 
 def cad_volume(shape):
-    from OCP.GProp import GProp_GProps
-    from OCP.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
 
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, g)

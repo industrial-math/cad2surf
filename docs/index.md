@@ -8,8 +8,8 @@ plus a JSON sidecar, ready for HyperCloud's `read_surface_mesh`, `surface_mesh(.
 - **2-D** (`--section`): the cut of the solid with a plane, a closed polyline.
 - Every CAD face (or every face name) becomes one physical group, so boundary conditions can be given by name.
 
-cad2surf is a separate program: HyperCloud never loads it, and its Python dependencies (build123d, cadquery-ocp,
-numpy, Pillow) are not Julia dependencies. The CAD kernel is OpenCASCADE through cadquery-ocp; gmsh is not needed.
+cad2surf is a separate program: HyperCloud never loads it, and its Python dependencies (build123d, nanocct,
+numpy, Pillow) are not Julia dependencies. The CAD kernel is OpenCASCADE through nanocct; gmsh is not needed.
 
 ## Install
 
@@ -20,11 +20,10 @@ uvx cad2surf --help              # run without installing
 uv tool install cad2surf         # or install the command `cad2surf`
 ```
 
-!!! note "Python 3.12 to 3.14"
-    cad2surf needs a Python for which OpenCASCADE (`cadquery-ocp-novtk`) has wheels: 3.12, 3.13 or 3.14. uvx picks
-    the newest Python it finds; if that is 3.15 or later and the resolver reports "no wheels with a matching Python
-    ABI tag", pin one: `uvx --python 3.12 cad2surf ...` (the same for `uv tool install`). Releases after 0.1.0
-    declare the bound, so uv chooses a matching Python itself.
+!!! note "CPython 3.12–3.14"
+    This version uses build123d 0.15 and nanocct. The supported Python range accounts for Linux ARM64, where
+    build123d depends on `py-lib3mf` and that package has wheels through Python 3.14. uv uses the project's Python
+    range to choose an interpreter. For the published cad2surf 0.1.0, use `uvx --python 3.12 cad2surf==0.1.0 ...`.
 
 From a clone (Python from `.python-version`, dependencies from `uv.lock`):
 

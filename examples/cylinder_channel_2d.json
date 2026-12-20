@@ -71,13 +71,13 @@
  "checks": {
   "n_vertices": 540,
   "n_segments": 540,
-  "area": 3.951114229674927,
+  "area": 3.9511142296749275,
   "loops": 2,
   "closed": true,
   "oriented": true,
   "outward": true,
-  "area_rel_err": 5.1029953564180236e-05,
+  "area_rel_err": 5.1029953564299464e-05,
   "max_edge_over_h": 1.0
  },
- "time_s": 0.513
+ "time_s": 0.264
 }
