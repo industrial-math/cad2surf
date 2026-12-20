@@ -1,0 +1,142 @@
+name: Publish to PyPI
+
+# Builds, tests and publishes a Python package to PyPI when a GitHub release is published (see SETUP.md,
+# "Python packages (PyPI)"). Save it as .github/workflows/publish.yml. PyPI trusts exactly that file name, so a
+# renamed file must be renamed on PyPI too.
+#
+# One-time setup, nothing else to read:
+#   1. PyPI → Your projects → <package> → Publishing → "Add a new publisher" → GitHub (for a package not on PyPI yet:
+#      Your account → Publishing → "Add a new pending publisher", with the PyPI project name as well):
+#        Owner: industrial-math   Repository name: <repo>   Workflow name: publish.yml   Environment name: pypi
+#   2. GitHub → Settings → Environments → New environment "pypi". Optionally: required reviewers (a person approves
+#      every upload) and "Deployment branches and tags" limited to the tags v*.
+#   3. Optional TestPyPI dry run: the same publisher on https://test.pypi.org with the environment "testpypi", and a
+#      GitHub environment "testpypi". Then Actions → Publish to PyPI → Run workflow → "testpypi" uploads there.
+# No API token or secret: PyPI Trusted Publishing exchanges the job's OIDC token for a short-lived upload token.
+#
+# Why the whole workflow is here and not a reusable workflow of industrial-math/.github: PyPI matches the trusted
+# publisher against the top-level workflow file of the repository, and reusable workflows "cannot currently be used
+# as the workflow in a Trusted Publisher" (PyPI docs, Trusted Publishers → Troubleshooting; pypi/warehouse#11096).
+#
+# The version must be static: [project] version = "X.Y.Z" in pyproject.toml, released as the tag vX.Y.Z.
+# A dynamic version (hatch-vcs, setuptools-scm) needs the tag check below adapted.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:   # builds and tests only; publishes nothing unless "testpypi" is ticked
+    inputs:
+      testpypi:
+        description: Upload the build to TestPyPI (environment "testpypi")
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false   # no cache in a release build (cache poisoning)
+      - name: Check that the release tag matches the version
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          OUT=$(python3 -c '
+          import sys, tomllib
+          p = tomllib.load(open("pyproject.toml", "rb"))["project"]
+          if "version" not in p:
+              sys.exit("pyproject.toml has no static [project] version (dynamic versions are not supported here)")
+          print(p["name"], p["version"])')
+          read -r NAME VERSION <<< "$OUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = release ] && [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Release tag $TAG does not match version $VERSION in pyproject.toml (expected v$VERSION)."
+            exit 1
+          fi
+          echo "$NAME $VERSION"
+      - name: Test
+        # Needs a committed uv.lock and pytest in the dev dependencies (uv add --dev pytest). Without uv.lock, run
+        # "uv lock" and commit it, or replace these lines with the package's own test command.
+        run: |
+          set -euo pipefail
+          if [ ! -f uv.lock ]; then
+            echo "::error::No uv.lock: commit one (uv lock) or adapt the Test step of this workflow."
+            exit 1
+          fi
+          uv sync --locked
+          uv run --locked pytest -q
+      - name: Build
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          uv build --no-sources   # as PyPI users get it: without [tool.uv.sources]
+          ls -l dist
+      - name: Check the distributions
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TWINE_VERSION: "7.0.0"
+        run: |
+          set -euo pipefail
+          uvx "twine==${TWINE_VERSION}" check --strict dist/*
+          for f in dist/*; do
+            case "$(basename "$f")" in
+              *"-${VERSION}-"*|*"-${VERSION}.tar.gz") ;;
+              *) echo "::error::$f is not version $VERSION"; exit 1 ;;
+            esac
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pypi-publish   # one upload at a time; a second release waits
+      cancel-in-progress: false
+    environment:
+      name: pypi
+      url: https://pypi.org/project/${{ needs.build.outputs.name }}/
+    permissions:
+      id-token: write   # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  testpypi:
+    if: github.event_name == 'workflow_dispatch' && inputs.testpypi
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: testpypi-publish
+      cancel-in-progress: false
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/${{ needs.build.outputs.name }}/
+    permissions:
+      id-token: write   # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
