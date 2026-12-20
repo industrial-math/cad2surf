@@ -70,15 +70,17 @@ def parse_plane(text: str, to_model: float = 1.0):
 
 
 def cut(model: Model, origin, normal, xdir, h: float, deflection: float, angle_deg: float = 18.0) -> tuple[Polyline, _Faces]:
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
-    from OCP.BRepLProp import BRepLProp_CLProps
-    from OCP.GCPnts import GCPnts_AbscissaPoint, GCPnts_TangentialDeflection, GCPnts_UniformAbscissa
-    from OCP.Precision import Precision
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopoDS import TopoDS, TopoDS_Shape
-    from OCP.gp import gp_Ax3, gp_Dir, gp_Pln, gp_Pnt
+    import nanocct.TopoDS as TopoDS
+
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Section
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve
+    from nanocct.BRepLProp import BRepLProp_CLProps
+    from nanocct.GCPnts import GCPnts_AbscissaPoint, GCPnts_TangentialDeflection, GCPnts_UniformAbscissa
+    from nanocct.Precision import Precision
+    from nanocct.TopAbs import TopAbs_EDGE
+    from nanocct.TopoDS import TopoDS_Shape
+    from nanocct.gp import gp_Ax3, gp_Dir, gp_Pln, gp_Pnt
 
     from .geometry import bbox_diagonal, unique_subshapes
 
@@ -171,7 +173,7 @@ def cut(model: Model, origin, normal, xdir, h: float, deflection: float, angle_d
         P, N, K, tangents = [], [], [], []
         poles = list(fd.poles(k))
         for u in us:
-            x = np.array(c.Value(u).Coord())
+            x = np.array(c.Value(u).XYZ().Coord())
             at_pole = any(np.linalg.norm(x - point) <= tol for point, tol in poles)
             tangent = None
             if at_pole:
@@ -195,7 +197,7 @@ def cut(model: Model, origin, normal, xdir, h: float, deflection: float, angle_d
             known = [N[j] for j in ends if N[j] is not None]
             dot = right @ sum(known) if known else 0.0
             if dot == 0:
-                x = np.array(c.Value((us[i] + us[i + 1]) / 2).Coord())
+                x = np.array(c.Value((us[i] + us[i + 1]) / 2).XYZ().Coord())
                 mid, _ = section_props(k, x)
                 dot = right @ mid
                 if dot == 0:
@@ -217,7 +219,7 @@ def cut(model: Model, origin, normal, xdir, h: float, deflection: float, angle_d
                     other = 2 * i + 1 - j
                     for fraction in (1e-4, 1e-3, 1e-2, 0.1, 0.5):
                         u = us[j] + fraction * (us[other] - us[j])
-                        x = np.array(c.Value(u).Coord())
+                        x = np.array(c.Value(u).XYZ().Coord())
                         if all(np.linalg.norm(x - point) > tol for point, tol in poles):
                             _, kap = section_props(k, x)
                             break
@@ -376,11 +378,11 @@ def _inside_loop(point, polygon):
 
 def cad_section_area(model: Model, origin, normal, xdir):
     """Area of the plane's face inside the solid, computed independently of the polyline."""
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-    from OCP.gp import gp_Ax3, gp_Dir, gp_Pln, gp_Pnt
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
+    from nanocct.gp import gp_Ax3, gp_Dir, gp_Pln, gp_Pnt
 
     from .geometry import bbox
 

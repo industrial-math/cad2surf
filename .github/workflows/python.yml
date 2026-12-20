@@ -23,20 +23,20 @@ env:
 
 jobs:
   pytest:
-    name: pytest (${{ matrix.os }})
+    name: pytest (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    # macOS is informational until it has passed on GitHub: the locked cadquery-ocp-novtk 8.0.1.1.0 has cp312 wheels for
-    # macOS (arm64, x86_64) and Windows too, but the suite has only been run on Linux.
-    continue-on-error: ${{ matrix.experimental }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
+        python: ['3.12', '3.13', '3.14']
         include:
-          - os: ubuntu-latest
-            experimental: false
           - os: macos-latest
-            experimental: true
+            python: '3.12'
+          - os: macos-latest
+            python: '3.14'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,15 +49,14 @@ jobs:
           cache-dependency-glob: uv.lock
           cache-python: true
 
-      - name: Install (uv.lock, Python from .python-version)
-        run: uv sync --locked
+      - name: Install (uv.lock, matrix Python)
+        run: uv sync --locked --python ${{ matrix.python }}
 
       - name: pytest
-        run: uv run --locked pytest -q
+        run: uv run --locked --python ${{ matrix.python }} pytest -q
 
   uvx-smoke:
-    # What a user runs: "uvx cad2surf" without pinning a Python. With Python 3.15 installed, uv must skip it
-    # (requires-python <3.15: cadquery-ocp-novtk has no cp315 wheels) and pick an older interpreter.
+    # With 3.15 available, uv should still select a supported Python for the unpinned invocation.
     name: uvx smoke (unpinned Python)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -71,8 +70,8 @@ jobs:
         with:
           enable-cache: false
 
-      - name: Install Python 3.15 (the newest interpreter, as on a user's machine)
-        run: uv python install 3.15
+      - name: Install Python 3.14 and 3.15
+        run: uv python install 3.14 3.15
 
       - name: uvx --from . cad2surf --help
         run: uvx --from . cad2surf --help

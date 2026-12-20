@@ -26,8 +26,9 @@ julia --project=/tmp/hc-env -t 4 examples/check.jl            # --no-run skips t
 
 ## CI
 
-`.github/workflows/python.yml`, on every pull request and push to `main`, runs the tests on Ubuntu (required) and on
-macOS (informational). Two more informational jobs regenerate the examples and warn when the meshes are no longer
+`.github/workflows/python.yml`, on every pull request and push to `main`, runs the tests on Ubuntu with Python
+3.12–3.14 (required) and on macOS with Python 3.12 and 3.14 (informational). It also checks the unpinned `uvx` command
+with Python 3.15 installed. Two more informational jobs regenerate the examples and warn when the meshes are no longer
 byte-identical to the committed ones (OpenCASCADE's floating point may differ between CPUs), and run
 `examples/check.jl` against HyperCloud.jl's `main` (`julia-reader`) to catch drift of the output contract.
 Further workflows check REUSE, the AI declarations (aisignoff) and build this site (`zensical-docs.yml`).

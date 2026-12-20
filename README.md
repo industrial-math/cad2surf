@@ -14,7 +14,7 @@ Converts CAD files into surfaces for [HyperCloud.jl](https://github.com/industri
 (STEP, IGES, BREP, a build123d part script, or STL) becomes a tagged surface mesh (Gmsh MSH 2.2 ASCII) plus a JSON
 sidecar, ready for HyperCloud's `read_surface_mesh` and `:Grid_surfaces`. In 3-D the result is a closed, outward
 triangle surface; in 2-D (`--section`) a closed polyline. Every CAD face name becomes one physical group, so boundary
-conditions can be given by name. The CAD kernel is OpenCASCADE (cadquery-ocp); gmsh is not needed.
+conditions can be given by name. The CAD kernel is OpenCASCADE (nanocct); gmsh is not needed.
 
 **Documentation: <https://www.industrial-mathematics.org/cad2surf/>**
 
@@ -25,8 +25,8 @@ uvx cad2surf --help          # with uv, from PyPI
 uv tool install cad2surf     # or install the command
 ```
 
-cad2surf needs Python 3.12 to 3.14 (OpenCASCADE has no wheels for newer versions yet). If uv picks a newer Python,
-pin one: `uvx --python 3.12 cad2surf ...`.
+cad2surf supports CPython 3.12–3.14 with build123d 0.15 and nanocct. The Linux ARM64 dependency
+`py-lib3mf` has wheels through Python 3.14.
 
 ## Quick start
 

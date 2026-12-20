@@ -6,10 +6,13 @@ All notable changes to cad2surf are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- `requires-python` capped below 3.15: uvx/pip on the newest Python failed to resolve (cadquery-ocp-novtk has no
-  cp315 wheels). CI checks `uvx --from . cad2surf --help` without a pinned Python.
+- Use build123d 0.15 and nanocct (OpenCASCADE 8.0.2), with support for CPython 3.12–3.14. The Linux ARM64
+  dependency `py-lib3mf` still limits the upper Python bound.
+  The command line, Python entry points and MSH format retain their interfaces. The new CAD kernel can produce
+  different triangulations. Existing source environments can update with `uv sync --locked`. Part scripts that
+  import `OCP` directly or pass raw OCP shapes need to port those calls to `nanocct`.
 
 ## [0.1.0] - unreleased
 

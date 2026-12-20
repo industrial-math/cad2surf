@@ -15,17 +15,17 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Mathematics",
 ]
-# Capped below 3.15: cadquery-ocp-novtk (OpenCASCADE) has wheels for cp311-cp314 only, so uvx/pip on Python 3.15 failed
-# to resolve. Raise the bound when OCP publishes wheels for the next Python.
+# build123d requires py-lib3mf on Linux ARM64, where cp315 wheels and a source distribution are unavailable.
 requires-python = ">=3.12,<3.15"
-# OpenCASCADE through cadquery-ocp (no gmsh: GPL). build123d writes the example parts and runs part scripts.
-# Pinned below 0.15: build123d 0.15 moved from cadquery-ocp (module OCP) to another binding (nanocct).
+# Both cad2surf and build123d use the nanocct binding to OpenCASCADE.
 dependencies = [
-    "build123d>=0.14,<0.15",
-    "cadquery-ocp-novtk>=7.8,<8.1",
+    "build123d>=0.15,<0.16",
+    "nanocct>=8.0.2.2,<8.1",
     "numpy>=2",
     "pillow>=10",
 ]

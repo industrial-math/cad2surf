@@ -88,7 +88,7 @@ class Model:
 
 def unique_subshapes(shape, typ):
     """Sub-shapes of a type, each once, in the order TopExp_Explorer first meets them (as TopExp::MapShapes)."""
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopExp import TopExp_Explorer
 
     ex = TopExp_Explorer(shape, typ)
     out, seen = [], {}
@@ -103,15 +103,16 @@ def unique_subshapes(shape, typ):
 
 
 def _faces(shape):
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopoDS import TopoDS
+    import nanocct.TopoDS as TopoDS
+
+    from nanocct.TopAbs import TopAbs_FACE
 
     return [TopoDS.Face(f) for f in unique_subshapes(shape, TopAbs_FACE)]
 
 
 def _check_one_solid(shape, source):
-    from OCP.TopAbs import TopAbs_SOLID, TopAbs_SHELL
-    from OCP.BRepCheck import BRepCheck_Analyzer
+    from nanocct.TopAbs import TopAbs_SOLID, TopAbs_SHELL
+    from nanocct.BRepCheck import BRepCheck_Analyzer
 
     solids = unique_subshapes(shape, TopAbs_SOLID)
     if len(solids) != 1:
@@ -126,8 +127,8 @@ def _check_one_solid(shape, source):
 
 
 def _read_step(path):
-    from OCP.STEPControl import STEPControl_Reader
-    from OCP.IFSelect import IFSelect_RetDone
+    from nanocct.STEPControl import STEPControl_Reader
+    from nanocct.IFSelect import IFSelect_RetDone
 
     rd = STEPControl_Reader()
     with quiet():
@@ -148,8 +149,8 @@ def _read_step(path):
 
 def _step_length_unit(step, path):
     """Resolve the length units assigned to STEP contexts, in metres."""
-    from OCP.STEPConstruct import STEPConstruct_UnitContext
-    from OCP.StepBasic import (StepBasic_ConversionBasedUnitAndLengthUnit, StepBasic_LengthUnit,
+    from nanocct.STEPConstruct import STEPConstruct_UnitContext
+    from nanocct.StepBasic import (StepBasic_ConversionBasedUnitAndLengthUnit, StepBasic_LengthUnit,
                                StepBasic_SiUnitAndLengthUnit, StepBasic_sunMetre)
 
     def metres(unit, seen):
@@ -214,8 +215,8 @@ def _step_face_names(raw_names, path):
 
 
 def _read_iges(path):
-    from OCP.IGESControl import IGESControl_Reader
-    from OCP.IFSelect import IFSelect_RetDone
+    from nanocct.IGESControl import IGESControl_Reader
+    from nanocct.IFSelect import IFSelect_RetDone
 
     rd = IGESControl_Reader()
     with quiet():
@@ -233,9 +234,9 @@ def _read_iges(path):
 
 
 def _read_brep(path):
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepTools import BRepTools
-    from OCP.TopoDS import TopoDS_Shape
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepTools import BRepTools
+    from nanocct.TopoDS import TopoDS_Shape
 
     s = TopoDS_Shape()
     if not BRepTools.Read_s(s, path, BRep_Builder()):
@@ -245,7 +246,7 @@ def _read_brep(path):
 
 def _read_script(path):
     """A build123d part script: runs it and takes `part` (and optionally `face_names`, `units`)."""
-    from OCP.TopoDS import TopoDS_Shape
+    from nanocct.TopoDS import TopoDS_Shape
 
     ns = runpy.run_path(path, run_name="cad2surf_part")
     if "part" not in ns:
@@ -438,7 +439,7 @@ def _select_name(selected, k, name, context):
 
 
 def _point_names(model, names, context):
-    from OCP.Precision import Precision
+    from nanocct.Precision import Precision
 
     to_model = _source_to_model(model)
     diag = bbox_diagonal(model.shape)
@@ -483,9 +484,9 @@ def nearest_face(faces, p):
 
 
 def _face_distances(faces, p):
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
+    from nanocct.gp import gp_Pnt
 
     v = BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, p))).Vertex()
     distances = np.full(len(faces), np.inf)
@@ -498,8 +499,8 @@ def _face_distances(faces, p):
 
 
 def bbox(shape):
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
+    from nanocct.BRepBndLib import BRepBndLib
 
     b = Bnd_Box()
     BRepBndLib.AddOptimal_s(shape, b, False, False)
@@ -518,11 +519,11 @@ def write_step(part, path: str | os.PathLike, face_names: dict | None = None, un
     (``ADVANCED_FACE('inlet', ...)``), where cad2surf (and most CAD programs) read them back. ``face_names`` maps a
     name to a point (or a list of points) on the face(s), in the part's units. Coordinates are written as they are,
     declared in ``units``."""
-    from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
-    from OCP.STEPConstruct import STEPConstruct
-    from OCP.TCollection import TCollection_HAsciiString
-    from OCP.Interface import Interface_Static
-    from OCP.IFSelect import IFSelect_RetDone
+    from nanocct.STEPControl import STEPControl_Writer, STEPControl_AsIs
+    from nanocct.STEPConstruct import STEPConstruct
+    from nanocct.TCollection import TCollection_HAsciiString
+    from nanocct.Interface import Interface_Static
+    from nanocct.IFSelect import IFSelect_RetDone
 
     step_units = {"mm": "MM", "m": "M", "cm": "CM", "in": "INCH", "um": "UM", "ft": "FT"}
     if units not in step_units:

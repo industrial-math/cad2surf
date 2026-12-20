@@ -52,13 +52,12 @@ def _check_paths(**paths):
 
 @contextmanager
 def _cad_operation(message):
+    from nanocct.Standard import Standard_Failure
+
     try:
         yield
-    except Exception as e:
-        # OCP's translated Standard_* exceptions are separate Python classes.
-        if type(e).__module__.startswith("OCP."):
-            raise Cad2SurfError(f"{message}: OpenCASCADE {type(e).__name__}: {e}") from None
-        raise
+    except Standard_Failure as e:
+        raise Cad2SurfError(f"{message}: OpenCASCADE {type(e).__name__}: {e}") from None
 
 
 def _publish_outputs(staged, retained):
@@ -156,7 +155,7 @@ def convert(src: str | os.PathLike, out: str | os.PathLike, h: float, *,
     h_model, defl_model = h / scale, defl / scale
     setting = f"--deflection {defl:g} {ou} ({defl_model:g} {model_unit} in CAD model units)"
     if model.kind != "stl" and section is None:
-        from OCP.Precision import Precision
+        from nanocct.Precision import Precision
 
         minimum = Precision.Confusion_s()
         if defl_model < minimum:
