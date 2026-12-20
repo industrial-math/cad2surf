@@ -76,8 +76,8 @@
   "closed": true,
   "oriented": true,
   "outward": true,
-  "area_rel_err": 6.506051243123329e-05,
+  "area_rel_err": 6.506051243131821e-05,
   "max_edge_over_h": 1.0
  },
- "time_s": 0.515
+ "time_s": 0.236
 }
