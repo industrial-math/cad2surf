@@ -1,0 +1,50 @@
+[project]
+name = "cad2surf"
+version = "0.1.0"
+description = "Converts CAD files into surfaces for HyperCloudCore"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Industrial Mathematics Group" }]
+keywords = ["cad", "step", "mesh", "gmsh", "msh", "opencascade", "meshless", "hypercloud"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+requires-python = ">=3.12"
+# OpenCASCADE through cadquery-ocp (no gmsh: GPL). build123d writes the example parts and runs part scripts.
+# Pinned below 0.15: build123d 0.15 moved from cadquery-ocp (module OCP) to another binding (nanocct).
+dependencies = [
+    "build123d>=0.14,<0.15",
+    "cadquery-ocp-novtk>=7.8,<8.1",
+    "numpy>=2",
+    "pillow>=10",
+]
+
+[project.urls]
+Homepage = "https://github.com/industrial-math/cad2surf"
+Documentation = "https://www.industrial-mathematics.org/HyperCloud.jl/dev/cad_geometry/"
+Issues = "https://github.com/industrial-math/cad2surf/issues"
+Changelog = "https://github.com/industrial-math/cad2surf/blob/main/CHANGELOG.md"
+
+[project.scripts]
+cad2surf = "cad2surf.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

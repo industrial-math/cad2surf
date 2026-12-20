@@ -1,0 +1,139 @@
+name: Python
+
+# Tests of cad2surf (CAD solid -> tagged surface mesh for HyperCloud.jl) on every pull request and every push to main.
+# Required: the pytest job on Ubuntu. Informational (continue-on-error): pytest on macOS, the regenerated examples, and
+# the julia-reader job that loads the committed examples with HyperCloud.jl's readers (contract drift).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  # cancel superseded runs of the same pull request
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"   # every uv sync/run must match uv.lock (fails instead of re-locking)
+
+jobs:
+  pytest:
+    name: pytest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    # macOS is informational until it has passed on GitHub: the locked cadquery-ocp-novtk 8.0.1.1.0 has cp312 wheels for
+    # macOS (arm64, x86_64) and Windows too, but the suite has only been run on Linux.
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            experimental: false
+          - os: macos-latest
+            experimental: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-python: true
+
+      - name: Install (uv.lock, Python from .python-version)
+        run: uv sync --locked
+
+      - name: pytest
+        run: uv run --locked pytest -q
+
+  examples:
+    # Informational: regenerates the committed examples and reports whether the meshes are byte-identical to the
+    # committed ones. OCC's floating point may differ between CPUs, so a difference is a warning, not a failure.
+    name: examples (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-python: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Regenerate the examples
+        run: bash examples/make_examples.sh
+
+      - name: Compare with the committed files
+        run: |
+          # STEP headers carry a timestamp and the sidecars the STEP hash, so only the meshes are compared byte for
+          # byte; the rest is listed for information.
+          {
+            echo "### cad2surf examples"
+            echo
+            echo "All changed tracked files (STEP timestamps and sidecar hashes always change):"
+            echo '```'
+            git diff --stat -- examples
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet -- 'examples/*.msh'; then
+            echo "The regenerated MSH files are byte-identical to the committed ones." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            git diff --stat -- 'examples/*.msh'
+            git diff -U0 -- 'examples/*.msh' | head -n 40
+            echo "::warning title=cad2surf examples::The regenerated MSH files differ from the committed ones (see the job log)."
+            echo "**The regenerated MSH files differ from the committed ones.**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+  julia-reader:
+    # Informational: loads the committed example meshes with the readers of HyperCloud.jl's main branch (and the
+    # registered HyperCloudCore it resolves to), builds particle grids with the named boundary conditions and runs the
+    # short 2-D Euler smoke run of examples/check.jl. Fails when a reader refuses a file or the run fails, i.e. when the
+    # output contract and HyperCloud have drifted apart.
+    name: julia-reader (HyperCloud.jl main, informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Julia
+        uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: "1"
+
+      - name: Cache Julia packages
+        uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
+
+      - name: Environment with HyperCloud.jl main
+        env:
+          HC_ENV: ${{ runner.temp }}/hc-env
+        run: |
+          julia --project="$HC_ENV" -e 'using Pkg
+              Pkg.add(url = "https://github.com/industrial-math/HyperCloud.jl", rev = "main")
+              Pkg.add("StaticArrays")
+              Pkg.precompile()
+              Pkg.status()'
+
+      - name: examples/check.jl
+        shell: bash
+        env:
+          HC_ENV: ${{ runner.temp }}/hc-env
+        run: |
+          julia --project="$HC_ENV" -t 4 examples/check.jl | tee check.log
+          if grep -q FAILED check.log; then
+            echo "::warning title=cad2surf julia-reader::The Euler smoke run of examples/check.jl failed."
+            exit 1
+          fi

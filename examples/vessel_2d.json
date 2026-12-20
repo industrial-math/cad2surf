@@ -1,0 +1,83 @@
+{
+ "tool": "cad2surf",
+ "version": "0.1.0",
+ "source": "vessel.step",
+ "source_sha256": "0a9d9c931760d8b304e4057f0ae7ec86b47b1c18fbf5b79f378ccf1cf2f8ecf2",
+ "input": "step",
+ "units": {
+  "source": "m",
+  "output": "m",
+  "metres_per_output_unit": 1.0,
+  "scale_model_to_output": 0.001
+ },
+ "h": 0.02,
+ "deflection": 0.0004,
+ "angle_deg": 18.0,
+ "split": "curved",
+ "name_origin": "step",
+ "mode": "2d",
+ "section": "z=0",
+ "plane": {
+  "origin": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "normal": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "xdir": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "ydir": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ "bbox": [
+  -0.7254033307590001,
+  -0.5,
+  0.7254033307590001,
+  0.5
+ ],
+ "cad_section_area": 1.3581500465373169,
+ "patches": {
+  "1": "crown_right",
+  "2": "knuckle_right",
+  "3": "shell",
+  "4": "knuckle_left",
+  "5": "crown_left"
+ },
+ "patch_lengths": {
+  "crown_right": 0.8487683588674906,
+  "knuckle_right": 0.3438484226644753,
+  "shell": 1.9999999999999116,
+  "knuckle_left": 0.34384842266478177,
+  "crown_left": 0.8487683588670751
+ },
+ "cut_faces": [
+  "crown_left",
+  "crown_right",
+  "knuckle_left",
+  "knuckle_right",
+  "shell"
+ ],
+ "cad_data": "cad_normal (in-plane) and cad_principal_curvatures (kappa, > 0 convex) per segment end, from the cut CAD face. Normals use the one-sided section tangent at singular endpoints",
+ "checks": {
+  "n_vertices": 260,
+  "n_segments": 260,
+  "area": 1.3580616845993305,
+  "loops": 1,
+  "closed": true,
+  "oriented": true,
+  "outward": true,
+  "area_rel_err": 6.506051243123329e-05,
+  "max_edge_over_h": 1.0
+ },
+ "time_s": 0.515
+}
