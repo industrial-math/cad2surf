@@ -1,9 +1,9 @@
 # Loads the cad2surf example meshes with HyperCloud's readers and builds particle grids on them; then a short 2-D
 # Euler run of the cylinder in the channel with the named boundary conditions (smoke test).
 #
-#   julia --project=<an environment with HyperCloud and StaticArrays> -t 4 tools/cad2surf/examples/check.jl [--no-run]
+#   julia --project=<an environment with HyperCloud and StaticArrays> -t 4 examples/check.jl [--no-run]
 #
-# (e.g. HyperCloud's test environment). Run `bash tools/cad2surf/examples/make_examples.sh` first for the finer
+# (e.g. HyperCloud's test environment). Run `bash examples/make_examples.sh` first for the finer
 # 3-D meshes (`*_h0.05.msh`, not committed); missing files are skipped. The numbers are printed, not asserted.
 using HyperCloud, StaticArrays, LinearAlgebra, Printf
 const HC = HyperCloud

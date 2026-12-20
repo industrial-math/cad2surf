@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the example parts and meshes (from tools/cad2surf: bash examples/make_examples.sh).
+# Regenerates the example parts and meshes (from the repository root: bash examples/make_examples.sh).
 # Committed: the part scripts, the STEP files, the 2-D sections and the coarse 3-D channel; the finer 3-D meshes and
 # the previews are written here too but are gitignored (examples/.gitignore).
 set -euo pipefail

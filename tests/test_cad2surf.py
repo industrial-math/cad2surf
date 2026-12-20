@@ -1,6 +1,6 @@
 """cad2surf tests (offline): the example parts in 3-D and 2-D, CAD curvature signs, names, units, refused inputs.
 
-Run from tools/cad2surf: `uv run pytest`.
+Run from the repository root: `uv run pytest`.
 """
 
 import json
