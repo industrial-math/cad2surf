@@ -85,6 +85,23 @@ def test_channel_3d(tmp_path):
     assert np.all(kappas(m, tag_of(meta, "top")) == 0)
 
 
+@pytest.mark.parametrize(("section", "etype"), [(None, 2), ("z=0", 1)])
+def test_msh_physical_and_elementary_tags(tmp_path, section, etype):
+    out = tmp_path / "channel.msh"
+    meta = convert(CHANNEL, out, h=0.1, section=section)
+    lines = out.read_text(encoding="utf-8").splitlines()
+    start, end = lines.index("$Elements"), lines.index("$EndElements")
+    rows = [list(map(int, row.split())) for row in lines[start + 2:end]]
+    assert len(rows) == int(lines[start + 1])
+    physical = set()
+    for _, kind, tag_count, patch, entity, *_ in rows:
+        assert kind == etype and tag_count == 2
+        assert patch == entity
+        physical.add(patch)
+    assert physical == set(map(int, meta["patches"]))
+    assert len(physical) >= 5
+
+
 def assert_channel_principal_directions(mesh, tag):
     data = mesh["data"]["cad_principal_curvatures"][mesh["tags"] == tag].reshape(-1, 8)
     order = np.argsort(data[:, :2], axis=1)
@@ -180,6 +197,30 @@ def test_sphere_signs_and_script_input(tmp_path):
     assert np.allclose(m["data"]["cad_principal_curvatures"][:, :, :2], 500, rtol=1e-6)
 
 
+def test_conical_apex_uses_facets_and_marks_curvature_unavailable(tmp_path):
+    script, out = tmp_path / "cone.py", tmp_path / "cone.msh"
+    script.write_text("from build123d import Cone\npart = Cone(1, 0, 2)\nunits = 'mm'\n")
+    meta = convert(str(script), out, h=0.2)
+    mesh = read_msh(out)
+    apex = mesh["elems"] == mesh["X"][:, 2].argmax()
+    assert apex.sum() > 2
+    data = mesh["data"]
+    normals = data["cad_normal"][apex]
+    assert normals == pytest.approx(facet_normals(mesh["X"], mesh["elems"])[apex.any(axis=1)], abs=1e-8)
+    assert np.linalg.norm(normals[:, :2], axis=1).min() > 0.8
+    curv = data["cad_principal_curvatures"]
+    assert np.all(curv[apex][:, :2] == 0)
+    tangents = curv[apex][:, 2:].reshape(-1, 2, 3)
+    assert np.linalg.norm(tangents, axis=2) == pytest.approx(np.ones(tangents.shape[:2]))
+    assert np.einsum("ijk,ik->ij", tangents, normals) == pytest.approx(0, abs=1e-8)
+    side = mesh["tags"] == next(r["tag"] for r in meta["faces"] if r["type"] == "Cone")
+    assert np.all(curv[side[:, None] & ~apex][:, :2].max(axis=1) > 0)
+    checks = meta["checks"]
+    assert checks["corner_normal_fallback"]["n_corners"] == apex.sum()
+    assert checks["corner_curvature_unavailable"]["n_corners"] == apex.sum()
+    assert checks["corner_curvature_unavailable"]["n_vertices"] == 1
+
+
 @pytest.mark.parametrize(("unit", "mm"), [("mm", 1.0), ("m", 1000.0), ("in", 25.4), ("ft", 304.8)])
 def test_units_read_from_step(tmp_path, unit, mm):
     from build123d import Box
@@ -257,6 +298,45 @@ def test_step_writer_checks_name_points(tmp_path, names, diagnostic):
     with pytest.raises(Cad2SurfError, match=f"write_step.*{diagnostic}"):
         write_step(Box(2, 2, 2), str(dst), names)
     assert not dst.exists()
+
+
+@pytest.mark.parametrize("name", [" a ", "a\x00b", "a\ud800"])
+def test_step_writer_rejects_lossy_patch_names(tmp_path, name):
+    from build123d import Box
+
+    path = tmp_path / "names.step"
+    with pytest.raises(Cad2SurfError, match="invalid MSH patch name"):
+        write_step(Box(2, 2, 2), str(path), {"a": [1, 0, 0], name: [-1, 0, 0]})
+    assert not path.exists()
+
+
+def test_step_import_detects_trimmed_collision_and_allows_identical_labels(tmp_path):
+    from build123d import Box
+
+    src, out = tmp_path / "names.step", tmp_path / "names.msh"
+    write_step(Box(2, 2, 2), str(src), {"a": [1, 0, 0], "padded": [-1, 0, 0]})
+    original = src.read_text(encoding="utf-8")
+    src.write_text(original.replace("ADVANCED_FACE('padded',", "ADVANCED_FACE(' a ',"), encoding="utf-8")
+    with pytest.raises(Cad2SurfError, match="collide after trimming"):
+        convert(str(src), out, h=0.5)
+    assert not out.exists()
+    src.write_text(original.replace("ADVANCED_FACE('padded',", "ADVANCED_FACE('a',"), encoding="utf-8")
+    meta = convert(str(src), out, h=0.5)
+    assert len(meta["patches"]) == 5
+    assert len({f["tag"] for f in meta["faces"] if f["name"] == "a"}) == 1
+    assert sum(f["name"] == "a" for f in meta["faces"]) == 2
+
+
+def test_pathlib_step_and_part_script_paths(tmp_path):
+    from build123d import Box
+
+    src, script, out = tmp_path / "box.step", tmp_path / "box.py", tmp_path / "box.msh"
+    write_step(Box(2, 2, 2), src, {"入口": [1, 0, 0]})
+    meta = convert(src, out, h=0.5)
+    assert "入口" in meta["patches"].values()
+    assert "入口" in out.read_text(encoding="utf-8")
+    script.write_text("from build123d import Box\npart = Box(1,1,1)\nunits = 'mm'\n")
+    assert convert(script, out, h=1)["cad_volume"] == pytest.approx(1)
 
 
 def test_names_mapping(tmp_path):
@@ -422,11 +502,33 @@ def test_path_collision_preserves_files(tmp_path, capsys, collision):
     assert {p: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()} == before
 
 
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+def test_part_script_mapping_collision_preserves_files(tmp_path, monkeypatch, capsys, alias):
+    monkeypatch.chdir(tmp_path)
+    src, out, names = Path("q.py"), Path("q.msh"), Path("q.json")
+    names.write_text('{"1":"wall"}')
+    src.write_text('from build123d import Box\npart=Box(1,1,1)\nunits="mm"\nface_names="q.json"\n')
+    if alias != "same":
+        out = Path("output.msh")
+        sidecar = out.with_suffix(".json")
+        if alias == "symlink":
+            sidecar.symlink_to(names)
+        else:
+            sidecar.hardlink_to(names)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    assert main([str(src), str(out), "--h", "1"]) == 2
+    assert "path collision" in capsys.readouterr().err
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
 @pytest.mark.parametrize(("contents", "message"), [
     (None, "cannot read mapping"), ("{", "cannot read mapping"), ('{"wall": 1}', "needs a finite point"),
     ('{"wall": [[1, 2, 3], [4]]}', "needs a finite point"), ('{"wall": [1, 2, NaN]}', "needs a finite point"),
     (json.dumps({"1": 'wall"left', "2": "wall'left"}), "invalid MSH patch name"),
     (json.dumps({"1": "wall\nleft"}), "invalid MSH patch name"),
+    (r'{"1":"\ud800"}', "valid UTF-8"),
+    (r'{"1":"a\u0000b"}', "control characters"),
+    (r'{"a\u0080b":[0,0.5,0]}', "control characters"),
 ])
 def test_cli_mapping_errors(tmp_path, capsys, contents, message):
     names, out = tmp_path / "names.json", tmp_path / "out.msh"
@@ -566,6 +668,45 @@ def test_default_split_reports_longest_edge_by_face_type(tmp_path):
     assert report["checks"]["max_edge_by_face_type"] == pytest.approx({
         "Cylinder": lengths[curved].max(), "Plane": lengths[~curved].max(),
     })
+
+
+def test_shared_edge_projection_checks_both_faces(tmp_path):
+    script, out = tmp_path / "cap.py", tmp_path / "cap.msh"
+    script.write_text("from build123d import Box, Pos, Sphere\n"
+                      "part = Sphere(1) & (Pos(0, 0, 1.98) * Box(4, 4, 2))\nunits = 'mm'\n")
+    meta = convert(str(script), out, h=50, angle=120, deflection=10, out_units="um")
+    mesh = read_msh(out)
+    tags = {f["type"]: f["tag"] for f in meta["faces"]}
+    ring = np.intersect1d(mesh["elems"][mesh["tags"] == tags["Plane"]],
+                         mesh["elems"][mesh["tags"] == tags["Sphere"]])
+    points = mesh["X"][ring]
+    residual = max(np.abs(np.linalg.norm(points, axis=1) - 1000).max(),
+                   np.abs(points[:, 2] - 980).max())
+    check = meta["checks"]["shared_edge_projection"]
+    assert check["n_vertices"] > 0
+    assert check["tolerance"] == pytest.approx(10)
+    assert check["max_residual"] == pytest.approx(residual, abs=1e-8)
+    assert residual <= check["tolerance"]
+
+
+def test_shared_edge_projection_refuses_excess_residual(tmp_path, monkeypatch):
+    from cad2surf.surface import _Faces
+
+    original = _Faces.project
+    script, out = tmp_path / "cap.py", tmp_path / "cap.msh"
+    script.write_text("from build123d import Box, Pos, Sphere\n"
+                      "part = Sphere(1) & (Pos(0, 0, 1.98) * Box(4, 4, 2))\nunits = 'mm'\n")
+
+    def offset_from_sphere(self, k, point):
+        uv, projected = original(self, k, point)
+        if self.types[k] == "Sphere":
+            return uv, projected + [0, 0, 0.005]
+        return uv, projected
+
+    monkeypatch.setattr(_Faces, "project", offset_from_sphere)
+    with pytest.raises(Cad2SurfError, match="shared-edge projection.*above tolerance"):
+        convert(str(script), out, h=0.02, angle=120, deflection=0.001, cad_data=False)
+    assert not out.exists()
 
 
 @pytest.mark.parametrize(("split", "longest"), [("all", 0.5), ("curved", math.sqrt(8)), ("none", math.sqrt(8))])
@@ -849,6 +990,14 @@ def write_ascii_stl(path, facets):
     path.write_text("\n".join([*blocks, "endsolid test", ""]))
 
 
+def test_stl_rejects_a_facet_with_repeated_corners(tmp_path):
+    src, out = tmp_path / "collapsed.stl", tmp_path / "collapsed.msh"
+    write_ascii_stl(src, np.concatenate([TET_POINTS[TET_FACES], np.zeros((1, 3, 3))]))
+    with pytest.raises(Cad2SurfError, match=r"1 STL facet.*repeated corners"):
+        convert(src, out, h=1, units="mm")
+    assert not out.exists()
+
+
 def test_stl_rejects_crossing_triangles_with_shared_vertices(tmp_path):
     src, out = tmp_path / "crossing.stl", tmp_path / "crossing.msh"
     points = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [.2, .2, 2], [2, .2, 1]])
@@ -997,6 +1146,49 @@ def test_failed_output_write_preserves_the_output_set(tmp_path, monkeypatch, fai
         assert set(tmp_path.iterdir()) == set(files)
 
 
+@pytest.mark.parametrize("extension", [".json", ".png"])
+@pytest.mark.parametrize("existing", [True, False])
+def test_failed_output_replace_restores_the_output_set(tmp_path, monkeypatch, extension, existing):
+    out, png = tmp_path / "old.msh", tmp_path / "old.png"
+    paths = (out, out.with_suffix(".json"), png)
+    if existing:
+        for path in paths:
+            path.write_text(f"original {path.suffix}")
+    replace = os.replace
+
+    def fail_replace(src, dest):
+        if str(dest).endswith(extension):
+            raise PermissionError("publish rename failed")
+        replace(src, dest)
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(Cad2SurfError, match="publish rename failed"):
+        convert(CHANNEL, out, h=0.1, section="z=0", preview=png)
+    assert set(tmp_path.iterdir()) == (set(paths) if existing else set())
+    if existing:
+        assert all(path.read_text() == f"original {path.suffix}" for path in paths)
+
+
+def test_failed_rollback_retains_the_original(tmp_path, monkeypatch):
+    out, sidecar = tmp_path / "old.msh", tmp_path / "old.json"
+    out.write_text("original mesh")
+    sidecar.write_text("original report")
+    replace = os.replace
+
+    def fail_publish_and_restore(src, dest):
+        if Path(dest) == sidecar or Path(src).name == "original":
+            raise PermissionError("publish or restore denied")
+        replace(src, dest)
+
+    monkeypatch.setattr(os, "replace", fail_publish_and_restore)
+    with pytest.raises(Cad2SurfError, match="rollback failed") as error:
+        convert(CHANNEL, out, h=0.1, section="z=0")
+    original, = tmp_path.glob(".cad2surf-*/original")
+    assert str(original) in str(error.value)
+    assert original.read_text() == "original mesh"
+    assert sidecar.read_text() == "original report"
+
+
 def test_deflection_below_occt_minimum(tmp_path, capsys):
     from build123d import Box
 
@@ -1085,4 +1277,4 @@ def test_refinement_rejects_inconsistently_wound_input():
     tris = TET_FACES.copy()
     tris[0] = tris[0, ::-1]
     with pytest.raises(Cad2SurfError, match="BRepMesh triangulation has inconsistent orientation"):
-        _split(TET_POINTS, tris, [0] * len(tris), None, 2, False, {})
+        _split(TET_POINTS, tris, [0] * len(tris), None, 2, False, {}, {})

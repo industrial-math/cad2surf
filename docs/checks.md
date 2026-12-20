@@ -13,7 +13,7 @@ writing a mesh it can't vouch for. What passed is recorded in the `checks` block
 - **Names.** Ambiguous `--names` points, a face selected under two names, unknown face numbers and names that
   collide with generated `face<k>` names are refused.
 - **STL** is one patch without CAD data: it is checked but not remeshed (`--h` doesn't refine it), and `--names` and
-  `--section` need a B-rep input.
+  `--section` need a B-rep input. Facets with repeated corners are rejected.
 
 ## 3-D result
 
@@ -22,9 +22,14 @@ writing a mesh it can't vouch for. What passed is recorded in the `checks` block
   shells. Several shells (cavities) are fine if they nest unambiguously.
 - The mesh volume and the face areas are compared with the CAD values (`volume_rel_err`, `area_rel_err_max`), and the
   CAD normals with the triangles (`triangles_against_cad_normal`, `corners_against_cad_normal`).
+  `corner_normal_fallback` counts corners given facet-estimated normals. `corner_curvature_unavailable` counts
+  conical apex corners whose curvature is unavailable and encoded as zero.
 - `max_edge_by_face_type` reports the longest edge per surface type. **With the default `--split curved`, edges
   entirely on planar faces stay as BRepMesh made them and can be much longer than `h`** (41 h in the channel example);
   `--split all` bounds every edge.
+- When a split edge joins distinct CAD faces, the new vertex must be within the chordal deflection of both
+  supporting surfaces. `shared_edge_projection` reports the number of these vertices, the largest residual and
+  the tolerance in output units.
 
 ## 2-D result
 

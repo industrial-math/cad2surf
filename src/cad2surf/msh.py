@@ -9,7 +9,7 @@ from numbers import Integral
 
 import numpy as np
 
-from .geometry import Cad2SurfError
+from .geometry import Cad2SurfError, validate_patch_name
 
 
 def validate_digits(digits):
@@ -32,9 +32,8 @@ def write_msh(path, X, elems, tags, names, normals=None, curv=None, digits=10):
     m, c = elems.shape
     dim, etype = (2, 2) if c == 3 else (1, 1)
     for n in names.values():
-        if not isinstance(n, str) or '"' in n or n.splitlines() != [n]:
-            raise Cad2SurfError(f"invalid MSH patch name {n!r}: use a nonempty string without double quotes or newlines")
-    with open(path, "w", newline="\n") as f:
+        validate_patch_name(n)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("$MeshFormat\n2.2 0 8\n$EndMeshFormat\n")
         f.write(f"$PhysicalNames\n{len(names)}\n")
         for t in sorted(names):
@@ -64,7 +63,8 @@ def _block(f, name, data, digits):
 
 def read_msh(path):
     """Minimal reader of what `write_msh` writes (for the tests): nodes, elements, tags, names, data blocks."""
-    lines = open(path).read().split("\n")
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
     i = 0
     out = dict(names={}, data={})
     while i < len(lines):

@@ -14,6 +14,8 @@ examples:
   cad2surf part.brep part.msh --h 1 --units mm --names faces.json --preview part.png
   cad2surf cylinder_channel.py channel.msh --h 0.05           # a build123d part script (defines `part`)
 
+Part scripts are executed as Python code. Only use scripts you trust.
+
 The output is Gmsh MSH 2.2 ASCII (one physical group per face name) for HyperCloud's read_surface_mesh /
 :Grid_surfaces, plus a JSON sidecar (same name, .json) with units, settings, CAD and mesh volumes and areas, and the
 checks. The conversion fails with an error if the mesh is not closed, consistently oriented and outward.
@@ -31,7 +33,7 @@ def main(argv=None):
     ap.add_argument("--units", choices=sorted(UNITS), help="unit of the input; required for BREP, STL and part "
                     "scripts without `units`; read from STEP and IGES (must agree if given)")
     ap.add_argument("--out-units", choices=sorted(UNITS), help="unit of the output coordinates (default: the input's)")
-    ap.add_argument("--names", help="JSON mapping of face names: {\"1\": \"inlet\", ...} by CAD face number, or "
+    ap.add_argument("--names", help="UTF-8 JSON mapping of face names: {\"1\": \"inlet\", ...} by CAD face number, or "
                     "{\"inlet\": [x, y, z], ...} by a point on the face (input units). Default: STEP face names, "
                     "else face<k>")
     ap.add_argument("--section", help="2-D mode: cut with a plane, 'z=0' (x=c, y=c) or "

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import time
 from contextlib import ExitStack, contextmanager
 from itertools import combinations
-from tempfile import TemporaryDirectory
+from tempfile import mkdtemp
 
 import numpy as np
 
@@ -60,31 +61,74 @@ def _cad_operation(message):
         raise
 
 
+def _publish_outputs(staged, retained):
+    backups = {}
+    for temporary, dest in staged:
+        # Keep the original in place until the replacement succeeds.
+        backup = os.path.join(os.path.dirname(temporary), "original")
+        try:
+            os.link(dest, backup)
+        except FileNotFoundError:
+            backup = None
+        backups[dest] = backup
+
+    published = []
+    try:
+        for temporary, dest in staged:
+            os.replace(temporary, dest)
+            published.append(dest)
+    except OSError as publication_error:
+        failures = []
+        for dest in reversed(published):
+            backup = backups[dest]
+            try:
+                if backup is None:
+                    os.unlink(dest)
+                else:
+                    os.replace(backup, dest)
+            except OSError as rollback_error:
+                if backup is not None:
+                    retained.add(os.path.dirname(backup))
+                failures.append(f"{dest}: {rollback_error}" + (f" (original at {backup})" if backup else ""))
+        if failures:
+            raise Cad2SurfError(f"cannot publish conversion outputs: {publication_error}; "
+                                f"rollback failed for {'; '.join(failures)}") from None
+        raise
+
+
 @contextmanager
 def _stage_outputs(*outputs):
-    """Complete every write before publishing any destination."""
+    """Complete every write before publishing and roll back handled rename failures."""
     with ExitStack() as cleanup:
         staged = {}
+        retained = set()
+
+        def remove_stage(folder):
+            if folder not in retained:
+                shutil.rmtree(folder)
+
         try:
             for path in outputs:
                 if path is not None:
                     dest = os.path.realpath(path)
                     if os.path.exists(dest) and not os.path.isfile(dest):
                         raise Cad2SurfError(f"output path {path!s} must be a regular file")
-                    folder = cleanup.enter_context(TemporaryDirectory(prefix=".cad2surf-", dir=os.path.dirname(dest)))
-                    staged[path] = (os.path.join(folder, os.path.basename(path)), dest)
+                    folder = mkdtemp(prefix=".cad2surf-", dir=os.path.dirname(dest))
+                    cleanup.callback(remove_stage, folder)
+                    extension = os.path.splitext(path)[1]
+                    staged[path] = (os.path.join(folder, "output" + extension), dest)
             yield [staged[path][0] if path is not None else None for path in outputs]
-            for temporary, dest in staged.values():
-                os.replace(temporary, dest)
+            _publish_outputs(staged.values(), retained)
         except OSError as e:
             raise Cad2SurfError(f"cannot write conversion outputs: {e}") from None
 
 
-def convert(src: str, out: str, h: float, *, units: str | None = None, out_units: str | None = None,
+def convert(src: str | os.PathLike, out: str | os.PathLike, h: float, *,
+            units: str | None = None, out_units: str | None = None,
             names=None, section: str | None = None, deflection: float | None = None, angle: float = 18.0,
-            split: str = "curved", cad_data: bool = True, preview: str | None = None, digits: int = 10,
+            split: str = "curved", cad_data: bool = True, preview: str | os.PathLike | None = None, digits: int = 10,
             check_normals: bool = True) -> dict:
-    """Converts `src` (STEP, IGES, BREP, build123d part script, STL) to the MSH file `out` and the sidecar
+    """Converts `src` (STEP, IGES, BREP, trusted build123d part script, STL) to the MSH file `out` and the sidecar
     `out` with the extension `.json`. `h` (target edge length) and `deflection` (default h/50) are in the output
     units (`out_units`, default the unit of the input). `section` ('z=0', ...) writes the 2-D cut instead of the
     surface. Returns the sidecar dict; raises Cad2SurfError if the input or the mesh fails a check."""
@@ -121,6 +165,7 @@ def convert(src: str, out: str, h: float, *, units: str | None = None, out_units
                 input=model.kind, units=dict(source=model.source_unit, output=ou, metres_per_output_unit=UNITS[ou],
                                              scale_model_to_output=scale),
                 h=h, deflection=defl, angle_deg=angle, split=split, name_origin=model.name_origin)
+    _check_paths(input=src, mapping=model.mapping_path, MSH=out, sidecar=sidecar, preview=preview)
     with _stage_outputs(out, sidecar, preview) as (mesh_tmp, json_tmp, preview_tmp):
         operation = "cutting the CAD section" if section is not None else "meshing CAD geometry"
         with _cad_operation(f"{src}: {operation} with {setting}, --h {h:g} {ou} and --angle {angle:g}"):
@@ -135,7 +180,7 @@ def convert(src: str, out: str, h: float, *, units: str | None = None, out_units
                 meta.update(_surface(model, mesh_tmp, h_model, defl_model, angle, split, scale,
                                      cad_data, preview_tmp, digits, check_normals))
         meta["time_s"] = round(time.time() - t0, 3)
-        with open(json_tmp, "w") as f:
+        with open(json_tmp, "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=1)
     return meta
 
@@ -167,6 +212,7 @@ def _surface(model: Model, out, h, defl, angle, split, scale, cad_data, preview,
         checks["triangles_against_cad_normal"] = int(bad_triangles.sum())
         checks["corners_against_cad_normal"] = int(bad_corners.sum())
         checks["corner_normal_fallback"] = mesh.info["corner_normal_fallback"]
+        checks["corner_curvature_unavailable"] = mesh.info["corner_curvature_unavailable"]
         if bad_corners.any():
             bad = sorted({model.face_names[k] for k in mesh.face[bad_triangles]})
             raise Cad2SurfError(f"{model.source}: {bad_corners.sum()} corner normals oppose their incident facet "
@@ -190,6 +236,11 @@ def _surface(model: Model, out, h, defl, angle, split, scale, cad_data, preview,
         max_edge_over_h_planar=float(L[planar].max() / h) if planar.any() else None,
         max_edge_by_face_type={kind: float(L[face_types == kind].max() * scale) for kind in sorted(set(face_types))},
         n_split=mesh.n_split)
+    shared_edge = mesh.info["shared_edge_projection"]
+    residual = shared_edge["max_residual"]
+    checks["shared_edge_projection"] = dict(n_vertices=shared_edge["n_vertices"],
+                                            max_residual=residual * scale if residual is not None else None,
+                                            tolerance=shared_edge["tolerance"] * scale)
     if cad_data and check_normals:
         interp, facet = normal_errors(mesh, fd)
         checks["normal_err_deg_interpolated"] = _stats(interp)
@@ -209,7 +260,9 @@ def _surface(model: Model, out, h, defl, angle, split, scale, cad_data, preview,
                 patches={str(t): n for t, n in names.items()},
                 faces=_face_table(model, cad_areas, mesh_areas, counts, fd.types, tag_of_face, scale),
                 cad_data=("cad_normal and cad_principal_curvatures per triangle corner (kappa1 kappa2 d1 d2, "
-                          "kappa > 0 convex), evaluated on the corner's own CAD face" if cad_data else "none"),
+                          "kappa > 0 convex), evaluated on the corner's own CAD face where defined; "
+                          "conical apexes use facet normals and zero placeholders for unavailable curvature"
+                          if cad_data else "none"),
                 checks=checks)
 
 
@@ -267,11 +320,9 @@ def _stl(model: Model, out, scale, preview):
     # exact welding: equal coordinates are one vertex (OCC-made STLs repeat them bitwise)
     Xu, inv = np.unique(X + 0.0, axis=0, return_inverse=True)
     T = inv.reshape(-1)[T]
-    T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]
-    used = np.unique(T)
-    remap = -np.ones(len(Xu), dtype=np.int64)
-    remap[used] = np.arange(len(used))
-    Xu, T = Xu[used], remap[T]
+    collapsed = (T[:, 0] == T[:, 1]) | (T[:, 1] == T[:, 2]) | (T[:, 0] == T[:, 2])
+    if collapsed.any():
+        raise Cad2SurfError(f"{model.source}: {collapsed.sum()} STL facet(s) have repeated corners")
     checks = check_closed_outward(Xu, T, model.source)
     X = Xu * scale
     if scale != 1:
