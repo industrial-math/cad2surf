@@ -1,8 +1,9 @@
 name: Python
 
 # Tests of cad2surf (CAD solid -> tagged surface mesh for HyperCloud.jl) on every pull request and every push to main.
-# Required: the pytest job on Ubuntu. Informational (continue-on-error): pytest on macOS, the regenerated examples, and
-# the julia-reader job that loads the committed examples with HyperCloud.jl's readers (contract drift).
+# Required: the pytest job on Ubuntu; the uvx smoke job checks the install a user gets (unpinned Python). Informational
+# (continue-on-error): pytest on macOS, the regenerated examples, and the julia-reader job that loads the committed
+# examples with HyperCloud.jl's readers (contract drift).
 on:
   pull_request:
   push:
@@ -51,6 +52,26 @@ jobs:
 
       - name: pytest
         run: uv run --locked pytest -q
+
+  uvx-smoke:
+    # What a user runs: "uvx cad2surf" without pinning a Python. With Python 3.15 installed, uv must skip it
+    # (requires-python <3.15: cadquery-ocp-novtk has no cp315 wheels) and pick an older interpreter.
+    name: uvx smoke (unpinned Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Install Python 3.15 (the newest interpreter, as on a user's machine)
+        run: uv python install 3.15
+
+      - name: uvx --from . cad2surf --help
+        run: uvx --from . cad2surf --help
 
   examples:
     # Informational: regenerates the committed examples and reports whether the meshes are byte-identical to the

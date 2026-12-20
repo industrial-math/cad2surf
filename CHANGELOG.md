@@ -6,6 +6,11 @@ All notable changes to cad2surf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `requires-python` capped below 3.15: uvx/pip on the newest Python failed to resolve (cadquery-ocp-novtk has no
+  cp315 wheels). CI checks `uvx --from . cad2surf --help` without a pinned Python.
+
 ## [0.1.0] - unreleased
 
 First version as its own repository (moved from `tools/cad2surf` of
