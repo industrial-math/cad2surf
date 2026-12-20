@@ -165,20 +165,22 @@ def tessellate(model: Model, h: float, deflection: float, angle_deg: float = 18.
                 tags.append(k)
     X = np.array(X, dtype=float)
     n_split = 0
+    shared_edge = dict(n_vertices=0, max_residual=None, tolerance=deflection)
     if split != "none":
-        X, tris, tags, n_split = _split(X, tris, tags, fd, h, split == "curved", uvcache)
+        X, tris, tags, n_split = _split(X, tris, tags, fd, h, split == "curved", uvcache, shared_edge)
     tris = np.array(tris, dtype=np.int64)
     tags = np.array(tags, dtype=np.int64)
     mesh = TriMesh(X, tris, tags, n_split=n_split)
     if cad_data:
         _cad_corner_data(mesh, fd, uvcache)
     mesh.info["face_types"] = fd.types
+    mesh.info["shared_edge_projection"] = shared_edge
     return mesh, fd
 
 
-def _split(X, tris, tags, fd, hmax, curved_only, uvcache):
+def _split(X, tris, tags, fd, hmax, curved_only, uvcache, shared_edge):
     """Conforming longest-edge bisection until every (eligible) edge is <= hmax. A midpoint inside a CAD face is
-    projected onto its surface; one on a CAD edge is projected alternately onto both faces (it converges to the edge)."""
+    projected onto its surface. On shared edges, project alternately and check the residual to both surfaces."""
     X = [np.asarray(x) for x in X]
     tris = [list(t) for t in tris]
     tags = list(tags)
@@ -224,6 +226,19 @@ def _split(X, tris, tags, fd, hmax, curved_only, uvcache):
                     q = fd.project(k, m)[1]
                     if q is not None:
                         m = q
+            distances = []
+            for k in ks:
+                _, q = fd.project(k, m)
+                if q is None:
+                    raise Cad2SurfError(f"cannot check shared-edge projection on CAD face {k + 1}")
+                distances.append(np.linalg.norm(m - q))
+            residual = max(distances)
+            tolerance = shared_edge["tolerance"]
+            if not np.isfinite(distances).all() or residual > tolerance:
+                raise Cad2SurfError(f"shared-edge projection for CAD faces {ks[0] + 1} and {ks[1] + 1} "
+                                    f"has residual {residual:g} above tolerance {tolerance:g} (model units)")
+            shared_edge["n_vertices"] += 1
+            shared_edge["max_residual"] = max(shared_edge["max_residual"] or 0.0, residual)
         X.append(m)
         n_split += 1
         del edge_tris[e]
@@ -336,12 +351,16 @@ def _cad_corner_data(mesh: TriMesh, fd: _Faces, uvcache):
         for point, tol in fd.poles(k):
             rows = mesh.face == k
             singular[rows] |= np.linalg.norm(mesh.X[mesh.tris[rows]] - point, axis=2) <= tol
+    # A cone's limiting normal depends on the azimuth, and its circumferential
+    # curvature diverges. Use each facet's normal at the apex.
+    sharp = singular & (np.asarray(fd.types)[mesh.face, None] == "Cone")
     raw_facet = facet_normals(mesh.X, mesh.tris, unit=False)
     fn = raw_facet / np.linalg.norm(raw_facet, axis=1)[:, None]
     raw_dot = np.einsum("ij,icj->ic", fn, N)
     defined_at_poles = raw_dot[singular & np.isfinite(raw_dot)]
     mesh.info["corner_normal_fallback"] = {
-        "method": "area-weighted incident facets on the same CAD face (individual facet if needed)",
+        "method": "area-weighted incident facets on the same CAD face "
+                  "(individual facet at a conical apex or if needed)",
         "n_corners": int(singular.sum()),
         "n_vertices": int(len(np.unique(mesh.tris[singular]))),
         "n_raw_opposing_corners": int(np.count_nonzero(singular & (raw_dot <= 0))),
@@ -349,7 +368,8 @@ def _cad_corner_data(mesh: TriMesh, fd: _Faces, uvcache):
                                             if len(defined_at_poles) else None),
     }
     fans = {}
-    for t, c in zip(*np.nonzero(singular)):
+    N[sharp] = np.broadcast_to(fn[:, None, :], N.shape)[sharp]
+    for t, c in zip(*np.nonzero(singular & ~sharp)):
         fans.setdefault((mesh.tris[t, c], mesh.face[t]), []).append((t, c))
     for corners in fans.values():
         rows, cols = zip(*corners)
@@ -360,10 +380,10 @@ def _cad_corner_data(mesh: TriMesh, fd: _Faces, uvcache):
     missing_curvature = singular | np.isnan(K[:, :, 0])
     for t, c in zip(*np.nonzero(missing_curvature)):
         ok = ~missing_curvature[t]
-        if ok.any():
-            K[t, c] = K[t, np.argmax(ok)]
-        else:
+        if sharp[t, c] or not ok.any():
             K[t, c] = np.concatenate([[0.0, 0.0], *_tangents(N[t, c])])
+            continue
+        K[t, c] = K[t, np.argmax(ok)]
         d1 = K[t, c, 2:5]
         tangent = d1 - (d1 @ N[t, c]) * N[t, c]
         length = np.linalg.norm(tangent)
@@ -373,6 +393,11 @@ def _cad_corner_data(mesh: TriMesh, fd: _Faces, uvcache):
             K[t, c, 5:8] = np.cross(N[t, c], tangent)
         else:
             K[t, c, 2:5], K[t, c, 5:8] = _tangents(N[t, c])
+    mesh.info["corner_curvature_unavailable"] = {
+        "n_corners": int(sharp.sum()),
+        "n_vertices": int(len(np.unique(mesh.tris[sharp]))),
+        "encoding": "zero principal curvatures with tangent directions at conical apexes",
+    }
     mesh.normals, mesh.curv = N, K
 
 

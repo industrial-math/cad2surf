@@ -13,6 +13,7 @@ import math
 import os
 import runpy
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -82,6 +83,7 @@ class Model:
     name_origin: str = "default"
     stl: tuple | None = None      # (X (n, 3), triangles (m, 3)) for STL input
     source_unit_m: float | None = None   # exact file unit for STEP and IGES
+    mapping_path: str | None = None     # effective mapping file, including from a part script
 
 
 def unique_subshapes(shape, typ):
@@ -140,7 +142,8 @@ def _read_step(path):
     shape = _check_one_solid(shape, path)
     tr = rd.WS().TransferReader()
     # (while the reader is alive: its transfer map is gone with it)
-    return shape, file_m, [_entity_name(tr.EntityFromShapeResult(f, 1)) for f in _faces(shape)]
+    raw_names = [_entity_name(tr.EntityFromShapeResult(f, 1), path) for f in _faces(shape)]
+    return shape, file_m, _step_face_names(raw_names, path)
 
 
 def _step_length_unit(step, path):
@@ -177,14 +180,37 @@ def _step_length_unit(step, path):
     return factors[0]
 
 
-def _entity_name(ent):
+def _entity_name(ent, path):
     if ent is None:
         return ""
     try:
         n = ent.Name()
-        return "" if n is None else n.ToCString().strip()
     except AttributeError:
         return ""
+    if n is None:
+        return ""
+    try:
+        text = n.ToCString()
+    except UnicodeDecodeError:
+        raise Cad2SurfError(f"{path}: STEP face name is not valid UTF-8") from None
+    if len(text.encode("utf-8")) != n.Length():
+        raise Cad2SurfError(f"{path}: STEP face name contains an embedded NUL")
+    return text
+
+
+def _step_face_names(raw_names, path):
+    spellings = {}
+    names = []
+    for raw in raw_names:
+        name = raw.strip()
+        if raw:
+            _validate_name_text(raw, str(path))
+        if name:
+            previous = spellings.setdefault(name, raw)
+            if previous != raw:
+                raise Cad2SurfError(f"{path}: STEP face names {previous!r} and {raw!r} collide after trimming")
+        names.append(name)
+    return names
 
 
 def _read_iges(path):
@@ -281,9 +307,10 @@ def _ascii_stl_vertices(data, path):
     return np.asarray(points, dtype=float)
 
 
-def load(path: str, units: str | None = None, names: str | dict | None = None) -> Model:
+def load(path: str | os.PathLike, units: str | None = None, names: str | os.PathLike | dict | None = None) -> Model:
     """Reads a CAD model. ``units`` is required for BREP, STL and part scripts without a `units` variable; for STEP
     and IGES it must agree with the file's unit if given. ``names``: a mapping file (path) or dict, see `assign_names`."""
+    path = os.fspath(path)
     if not os.path.isfile(path):
         raise Cad2SurfError(f"no file {path!r}")
     ext = os.path.splitext(path)[1].lower()
@@ -358,10 +385,11 @@ def assign_names(m: Model, names):
     order, see the sidecar) or ``{"inlet": [x, y, z], "walls": [[x, y, z], ...]}`` (each point selects the CAD face
     nearest to it; points in the units of the input file). Unnamed faces keep their STEP name or get ``face<k>``."""
     if isinstance(names, (str, os.PathLike)):
-        path = names
+        path = os.fspath(names)
         try:
             with open(path, encoding="utf-8") as f:
                 names = json.load(f, object_pairs_hook=_unique_json_object)
+            m.mapping_path = path
         except (OSError, ValueError) as e:
             raise Cad2SurfError(f"--names: cannot read mapping {path!s}: {e}") from None
     if not isinstance(names, dict) or not names:
@@ -377,12 +405,30 @@ def assign_names(m: Model, names):
                                     "1-based face numbers)") from None
             if not 1 <= i <= len(m.faces):
                 raise Cad2SurfError(f"--names: face {i} does not exist (the part has {len(m.faces)} faces)")
+            validate_patch_name(v, "--names")
             _select_name(selected, i - 1, v, "--names")
     else:
         selected = _point_names(m, names, "--names")
     for k, name in selected.items():
         m.face_names[k] = name
     m.name_origin = "mapping"
+
+
+def _validate_name_text(name, context):
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        raise Cad2SurfError(f"{context}: invalid MSH patch name {name!r}: use valid UTF-8 text") from None
+    if '"' in name or name.splitlines() != [name] or any(unicodedata.category(c) == "Cc" for c in name):
+        raise Cad2SurfError(f"{context}: invalid MSH patch name {name!r}: use text without double quotes, "
+                            "line breaks or control characters")
+
+
+def validate_patch_name(name, context="MSH"):
+    if not isinstance(name, str) or not name or name != name.strip():
+        raise Cad2SurfError(f"{context}: invalid MSH patch name {name!r}: use a nonempty string without leading or "
+                            "trailing whitespace")
+    _validate_name_text(name, context)
 
 
 def _select_name(selected, k, name, context):
@@ -399,6 +445,7 @@ def _point_names(model, names, context):
     tie_tol = max(Precision.Confusion_s(), 1e-9 * diag)
     selected = {}
     for name, pts in names.items():
+        validate_patch_name(name, context)
         error = f"{context}: {name!r} needs a finite point [x, y, z] or a list of points"
         try:
             pts = np.asarray(pts, dtype=float)
@@ -466,7 +513,7 @@ def bbox_diagonal(shape):
     return float(np.linalg.norm(hi - lo))
 
 
-def write_step(part, path: str, face_names: dict | None = None, units: str = "mm"):
+def write_step(part, path: str | os.PathLike, face_names: dict | None = None, units: str = "mm"):
     """Writes a solid (build123d object or TopoDS_Shape) to STEP with the face names in the file
     (``ADVANCED_FACE('inlet', ...)``), where cad2surf (and most CAD programs) read them back. ``face_names`` maps a
     name to a point (or a list of points) on the face(s), in the part's units. Coordinates are written as they are,
@@ -507,7 +554,7 @@ def write_step(part, path: str, face_names: dict | None = None, units: str = "mm
                     if ent is None:
                         raise Cad2SurfError("write_step: face not found in the STEP model")
                     ent.SetName(TCollection_HAsciiString(n))
-            ok = w.Write(path)
+            ok = w.Write(os.fspath(path))
         finally:
             Interface_Static.SetCVal_s("write.step.unit", previous)
     if ok != IFSelect_RetDone:

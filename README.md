@@ -36,6 +36,8 @@ cad2surf examples/cylinder_channel.step out_2d.msh --h 0.02 --section z=0  # 2-D
 cad2surf part.brep part.msh --h 2 --units mm --names faces.json --preview part.png
 ```
 
+cad2surf executes Python part scripts. Only use scripts you trust.
+
 Options, units, face names, the output contract with HyperCloud, the examples, the checks and the release process
 are in the [documentation](https://www.industrial-mathematics.org/cad2surf/).
 
